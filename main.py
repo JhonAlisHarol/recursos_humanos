@@ -996,7 +996,7 @@ def generar_html_hoja_mecanizada(unidad_dict, origen_hoja, df_nov_u, df_san_u, u
     <div class="firmas">
       <div class="firma-box"><div class="firma-line">FIRMA DE LA UNIDAD</div><div>{_v('NOMBRE')} {_v('APELLIDO')} · Céd. {_v('CEDULA')}</div></div>
       <div class="firma-box"><div class="firma-line">RECURSOS HUMANOS · CON-C5</div><div>Emitido por: {html.escape(str(usuario_emite))}</div></div>
-      <div class="firma-box"><div class="firma-line">DIRECCIÓN / MAYOR LORENZO BOWEN</div><div>Vo. Bo. Institucional</div></div>
+      <div class="firma-box"><div class="firma-line">DIRECCIÓN / JEFATURA CON-C5</div><div>Vo. Bo. MAYOR LORENZO BOWEN</div></div>
     </div>
 
     <div class="foot">Documento generado automáticamente desde el Sistema de Recursos Humanos CON-C5 · Fecha y hora de emisión (Panamá): {html.escape(str(timestamp_str))}</div>
