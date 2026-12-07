@@ -1448,19 +1448,10 @@ def calcular_alerta_reintegro(fecha_inicio, fecha_fin, estado_tramite, hoy):
 
     if fecha_fin < hoy:
         dias_atraso = (hoy - fecha_fin).days
-        return f"VENCIDO ({dias_atraso} DÍA(S) DE ATRASO) · DEBÍA REINCORPORARSE EL {reintegro_str}"
+        return f"VENCIDO ({dias_atraso} DÍA(S) DE ATRASO) · DEBE REINCORPORARSE EL {reintegro_str}"
 
-    dias_lleva = max(1, (hoy - fecha_inicio).days + 1) if fecha_inicio and hoy >= fecha_inicio else 0
-    dias_quedan = (fecha_fin - hoy).days
-
-    if dias_quedan <= 2:
-        return (
-            f"PRÓXIMO A REINCORPORAR · LLEVA {dias_lleva} DÍA(S), "
-            f"QUEDAN {dias_quedan} · REINCORPORA EL {reintegro_str}"
-        )
-    return (
-        f"EN CURSO · LLEVA {dias_lleva} DÍA(S), "
-        f"QUEDAN {dias_quedan} · REINCORPORA EL {reintegro_str}"
+    dias_restantes = (fecha_fin - hoy).days
+    return f"DÍAS RESTANTES: {dias_restantes} · DEBE REINCORPORARSE EL {reintegro_str}"
     )
 
 def buscar_novedad_activa_unidad(df_nov, cedula, posic, fecha_eval):
