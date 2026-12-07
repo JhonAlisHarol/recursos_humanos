@@ -1292,6 +1292,7 @@ def leer_pestana_df(nombre_pestana, columnas_esperadas):
                 if d_rest != "":
                     df.loc[idx_r, "DIAS_RESTANTES"] = d_rest
                 df.loc[idx_r, "ALERTA_REINTEGRO"] = d_alerta
+                
                 )
 
         return df
