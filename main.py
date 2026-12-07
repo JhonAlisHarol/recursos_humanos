@@ -1281,15 +1281,17 @@ def leer_pestana_df(nombre_pestana, columnas_esperadas):
                 ]
         elif nombre_pestana == PESTANA_NOVEDADES and not df.empty:
             for idx_r in range(len(df)):
-                f_ini = parsear_fecha_simple(df.loc[idx_r, "FECHA_INICIO"])
-                f_fin = parsear_fecha_simple(df.loc[idx_r, "FECHA_FIN"])
-                est_t = df.loc[idx_r, "ESTADO_TRAMITE"]
-                if f_ini and f_fin and f_fin >= f_ini:
-                    df.loc[idx_r, "DIAS_TOTALES"] = str((f_fin - f_ini).days + 1)
-                if f_fin:
-                    df.loc[idx_r, "DIAS_RESTANTES"] = str(max(0, (f_fin - hoy_live).days))
-                df.loc[idx_r, "ALERTA_REINTEGRO"] = calcular_alerta_reintegro(
-                    f_ini, f_fin, est_t, hoy_live
+                d_tot, d_rest, d_alerta = calcular_metricas_novedad_fila(
+                    df.loc[idx_r, "FECHA_INICIO"],
+                    df.loc[idx_r, "FECHA_FIN"],
+                    df.loc[idx_r, "ESTADO_TRAMITE"],
+                    hoy_live,
+                )
+                if d_tot != "":
+                    df.loc[idx_r, "DIAS_TOTALES"] = d_tot
+                if d_rest != "":
+                    df.loc[idx_r, "DIAS_RESTANTES"] = d_rest
+                df.loc[idx_r, "ALERTA_REINTEGRO"] = d_alerta
                 )
 
         return df
@@ -1422,6 +1424,16 @@ def calcular_hijos_fila(m_val, f_val):
     m_num = int(float(m_txt)) if re.fullmatch(r"\d+(\.\d+)?", m_txt) else 0
     f_num = int(float(f_txt)) if re.fullmatch(r"\d+(\.\d+)?", f_txt) else 0
     return m_num + f_num
+
+def calcular_metricas_novedad_fila(f_ini_raw, f_fin_raw, estado_raw, hoy):
+    """Calcula días totales, días restantes y alerta exacta a partir de FECHA_INICIO y FECHA_FIN."""
+    f_ini = parsear_fecha_simple(f_ini_raw)
+    f_fin = parsear_fecha_simple(f_fin_raw)
+
+    dias_tot = str((f_fin - f_ini).days + 1) if (f_ini and f_fin and f_fin >= f_ini) else ""
+    dias_rest = str(max(0, (f_fin - hoy).days)) if f_fin else ""
+    alerta = calcular_alerta_reintegro(f_ini, f_fin, estado_raw, hoy)
+    return dias_tot, dias_rest, alerta
 
 def calcular_alerta_reintegro(fecha_inicio, fecha_fin, estado_tramite, hoy):
     est = limpiar_valor(estado_tramite)
