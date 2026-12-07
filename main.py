@@ -1293,8 +1293,6 @@ def leer_pestana_df(nombre_pestana, columnas_esperadas):
                     df.loc[idx_r, "DIAS_RESTANTES"] = d_rest
                 df.loc[idx_r, "ALERTA_REINTEGRO"] = d_alerta
                 
-                )
-
         return df
     except Exception as e:
         st.error(f"❌ Error al leer la pestaña `{nombre_pestana}`: {e}")
