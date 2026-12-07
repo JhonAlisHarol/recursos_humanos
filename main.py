@@ -1497,6 +1497,73 @@ def buscar_novedad_activa_unidad(df_nov, cedula, posic, fecha_eval):
             }
     return None
 
+def aplicar_cruce_novedades_parte_dia(df_dia, df_nov, fecha_eval_str):
+    """
+    Cruza en tiempo real los registros de un día del Parte Diario contra
+    Permiso,incapacidad,licencia para la fecha consultada (`YYYY-MM-DD`).
+    Devuelve (df_actualizado, filas_modificadas_lista_tuplas).
+    """
+    if df_dia is None or df_dia.empty:
+        return df_dia, []
+
+    fecha_eval = parsear_fecha_simple(fecha_eval_str)
+    if not fecha_eval:
+        return df_dia, []
+
+    df_out = df_dia.copy()
+    cambios_hoja = []
+
+    for idx_r, row_p in df_out.iterrows():
+        nov_hit = buscar_novedad_activa_unidad(
+            df_nov,
+            row_p.get("CEDULA", ""),
+            row_p.get("POSIC", ""),
+            fecha_eval,
+        )
+
+        asist_actual = limpiar_valor(row_p.get("ASISTENCIA_TURNO", ""))
+        obs_actual = str(row_p.get("OBSERVACION", "")).strip()
+        es_cruce_previo = (
+            "CRUZADO AUTOMÁTICAMENTE" in obs_actual.upper()
+            or "NOV-" in obs_actual.upper()
+        )
+
+        if nov_hit:
+            nuevo_asist = "FALTO"
+            nuevo_motivo = nov_hit["motivo_falta"]
+            nuevo_cruce = nov_hit["tipo_cruce"]
+            nuevo_doc = nov_hit["doc"] or limpiar_valor(row_p.get("DOCUMENTO_RESPALDO", ""))
+            tag_cruce = f"CRUZADO AUTOMÁTICAMENTE CON NOVEDAD ({fecha_eval_str})"
+
+            if asist_actual != "FALTO" or es_cruce_previo:
+                df_out.loc[idx_r, "ASISTENCIA_TURNO"] = nuevo_asist
+                df_out.loc[idx_r, "MOTIVO_FALTA"] = nuevo_motivo
+                df_out.loc[idx_r, "TIPO_NOVEDAD_CRUCE"] = nuevo_cruce
+                df_out.loc[idx_r, "DOCUMENTO_RESPALDO"] = nuevo_doc
+                if tag_cruce.upper() not in obs_actual.upper():
+                    df_out.loc[idx_r, "OBSERVACION"] = (
+                        f"{obs_actual} | {tag_cruce}" if obs_actual else tag_cruce
+                    )
+
+                if "_ROW_SHEET" in df_out.columns and str(row_p.get("_ROW_SHEET", "")).strip():
+                    fila_20 = [str(df_out.loc[idx_r, c]) for c in COLUMNAS_PARTE_DIARIO]
+                    cambios_hoja.append((int(row_p["_ROW_SHEET"]), fila_20))
+
+        elif es_cruce_previo and asist_actual == "FALTO":
+            obs_limpia = " | ".join(
+                [p.strip() for p in obs_actual.split("|") if "CRUZADO AUTOMÁTICAMENTE" not in p.upper() and "NOV-" not in p.upper()]
+            )
+            df_out.loc[idx_r, "ASISTENCIA_TURNO"] = "PRESENTE"
+            df_out.loc[idx_r, "MOTIVO_FALTA"] = "N/A"
+            df_out.loc[idx_r, "TIPO_NOVEDAD_CRUCE"] = ""
+            df_out.loc[idx_r, "OBSERVACION"] = obs_limpia
+
+            if "_ROW_SHEET" in df_out.columns and str(row_p.get("_ROW_SHEET", "")).strip():
+                fila_20 = [str(df_out.loc[idx_r, c]) for c in COLUMNAS_PARTE_DIARIO]
+                cambios_hoja.append((int(row_p["_ROW_SHEET"]), fila_20))
+
+    return df_out, cambios_hoja
+
 # --- 2. ESTADOS DE SESIÓN ---
 if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
@@ -1698,7 +1765,6 @@ else:
             "(ítem exclusivo: `VACACION POR JUBILACION`)."
         )
 
-        # Filtros dinámicos opcionales (inician vacíos; solo filtran si el usuario elige)
         cf1, cf2 = st.columns(2)
         with cf1:
             centros_sel_dash = st.multiselect(
@@ -1730,7 +1796,6 @@ else:
             & df_dash_jub["ESTAMENTO_NORM"].isin(estamentos_activos)
         ].copy()
 
-        # 1. Tabla Izquierda: Distribución por Centros y Estamentos (columna renombrada a TOTAL)
         rows_dist = []
         for centro in centros_activos:
             sub_c = df_dash_f[df_dash_f["CENTRO_NORM"] == centro]
@@ -1746,7 +1811,6 @@ else:
         rows_dist.append(tot_vert_dist)
         df_dist = pd.DataFrame(rows_dist)
 
-        # 2. Tabla Derecha: Parte de Operatividad por Centro (MINSEG y MNJ sumados juntos)
         rows_op = []
         for centro in centros_activos:
             sub_c = df_dash_f[df_dash_f["CENTRO_NORM"] == centro]
@@ -1774,7 +1838,6 @@ else:
         rows_op.append(tot_vert_op)
         df_op = pd.DataFrame(rows_op)
 
-        # 3. Cuadro Intermedio: Vacaciones por Jubilación (solo ítem VACACION POR JUBILACION)
         instituciones_jub = [e for e in DASH_ESTAMENTOS_JUBILACION if e in estamentos_activos]
         rows_jub = []
         for inst in instituciones_jub:
@@ -1791,7 +1854,6 @@ else:
         rows_jub.append(tot_vert_jub)
         df_jub_tabla = pd.DataFrame(rows_jub)
 
-        # Tarjetas KPI Ejecutivas
         total_activo = int(tot_vert_dist["TOTAL"])
         operativo_total = int(tot_vert_op["OPERATIVO"])
         no_op_ordenes = int(tot_vert_op["NO OPERATIVO"] + tot_vert_op["ORDENES A.COMP"] + tot_vert_op["ORDENES DRP"])
@@ -1811,7 +1873,6 @@ else:
 
         st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
 
-        # Fila superior: Distribución por Centros y Estamentos + Parte de Operatividad por Centro
         col_d_izq, col_d_der = st.columns([1.15, 1.35])
         with col_d_izq:
             st.markdown("<h3 style='color: #00ffff;'>🏢 Distribución por Centros y Estamentos</h3>", unsafe_allow_html=True)
@@ -1823,7 +1884,6 @@ else:
 
         st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
 
-        # Cuadro justo debajo de los dos cuadros superiores: Vacaciones por Jubilación
         st.markdown(
             "<h3 style='color: #00ffff;'>🏖️ Vacaciones por Jubilación (Solo Ítem: VACACION POR JUBILACION)</h3>",
             unsafe_allow_html=True,
@@ -1832,7 +1892,6 @@ else:
 
         st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
 
-        # Matriz Inferior: Total de Unidades por Rango y Centros
         st.markdown("<h3 style='color: #00ffff;'>🎖️ Total de Unidades por Rango y Centros</h3>", unsafe_allow_html=True)
         rows_rango = []
         for rango in DASH_RANGOS_OFICIALES:
@@ -2784,6 +2843,32 @@ else:
                 busq_pd_vista = f_c3.text_input("🔎 Buscar unidad (Nombre, Apellido, Posic. o Cédula):", key="pd_vista_busq").strip().upper()
 
                 df_dia = df_pd_hist[df_pd_hist["FECHA_PARTE"] == fecha_vista].copy()
+
+                # Cruce dinámico en vivo con Permiso,incapacidad,licencia para la fecha filtrada
+                df_nov_tablero = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
+                df_dia, pendientes_sync_hoja = aplicar_cruce_novedades_parte_dia(
+                    df_dia, df_nov_tablero, fecha_vista
+                )
+
+                if pendientes_sync_hoja:
+                    c_av_nov, c_btn_nov = st.columns([3.5, 1.5])
+                    c_av_nov.info(
+                        f"🔄 Se detectaron **{len(pendientes_sync_hoja)}** unidad(es) con novedad vigente en "
+                        f"`Permiso,incapacidad,licencia` para el **`{fecha_vista}`**. El tablero ya refleja el cruce en vivo."
+                    )
+                    if c_btn_nov.button(
+                        "💾 Guardar Cruce en Hoja",
+                        use_container_width=True,
+                        key=f"btn_persist_cruce_pd_{fecha_vista}",
+                    ):
+                        try:
+                            for r_sh, f_20 in pendientes_sync_hoja:
+                                actualizar_fila_parte_diario(r_sh, f_20)
+                            st.success(f"✔️ Cruce guardado en `{PESTANA_PARTE_DIARIO}` para `{fecha_vista}`.")
+                            st.rerun()
+                        except Exception as e_cr:
+                            st.error(f"❌ Error al guardar el cruce en la hoja: {e_cr}")
+
                 df_dia["_EST_NORM"] = df_dia["ESTAMENTO"].apply(
                     lambda x: DASH_MAPA_ESTAMENTOS.get(_dash_norm_txt(x), _dash_norm_txt(x))
                 )
