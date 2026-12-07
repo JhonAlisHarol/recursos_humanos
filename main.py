@@ -173,6 +173,22 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# --- CONFIGURACIÓN DE ACCESOS (ADMINISTRADOR E INVITADO) ---
+USUARIOS_ADMINISTRADORES = {
+    "FERNANDO GONZALEZ": "21895",
+    "LORENZO BOWEN": "10924",
+    "MIRNA RIVERA": "20146",
+    "ALISJHON": "199432",
+    "ALBERTO AYALA": "24561",
+    "DANILO SMITH": "49431",
+    "VICTOR MARTINEZ": "8-846-1381",
+}
+
+USUARIOS_INVITADOS = {
+    "INVITADO CON": "1234",
+    "INVITADO OPERACIONES": "2026",
+}
+
 # --- CONFIGURACIÓN DE GOOGLE SHEETS ---
 ID_HOJA = "10RXYbyOVD8DVUvwCDwVa3Btpj9dd2mLv5cacJRCAKes"
 PESTANA_PERSONAL = "Plan_de_Recojo"
@@ -507,6 +523,17 @@ def clave_orden_rango_posic(fila):
         peso_posic = 999999999
     return (peso_rango, peso_posic, str(fila[6]).strip().upper(), str(fila[5]).strip().upper())
 
+def siguiente_correlativo_id(valores_hoja, prefijo_anio):
+    """Obtiene el siguiente número correlativo sin colisiones aunque se borren filas."""
+    max_num = 0
+    patron = re.compile(rf"^{re.escape(prefijo_anio)}-(\d+)$")
+    for fila in valores_hoja[1:]:
+        if fila:
+            m = patron.match(str(fila[0]).strip().upper())
+            if m:
+                max_num = max(max_num, int(m.group(1)))
+    return max_num + 1
+
 @st.cache_resource
 def conectar_google_sheets():
     scopes = [
@@ -574,6 +601,45 @@ def ordenar_pestana_por_rango(nombre_pestana):
     matriz_final = [encabezado] + filas_ordenadas
     ws.clear()
     ws.update(range_name=f"A1:BH{len(matriz_final)}", values=matriz_final, value_input_option="USER_ENTERED")
+
+def guardar_cambios_lote_personal(nombre_pestana, df_editado_completo, usuario_actual, timestamp_str):
+    """
+    Guarda ediciones masivas o puntuales desde el cuadro tipo Excel del Módulo de Operación
+    en Plan_de_Recojo o Unidades_Agregadas, recalculando fórmulas y reordenando por rango/posición.
+    """
+    ws = obtener_o_crear_worksheet(nombre_pestana, COLUMNAS_OFICIALES)
+    todos = ws.get_all_values()
+    encabezado = todos[0][:len(COLUMNAS_OFICIALES)] if todos else COLUMNAS_OFICIALES
+    encabezado = encabezado + COLUMNAS_OFICIALES[len(encabezado):]
+
+    num_cols = len(COLUMNAS_OFICIALES)
+    usuario_limpio = limpiar_valor(usuario_actual) or "ADMINISTRADOR"
+    filas_salida = []
+
+    for _, row_ed in df_editado_completo.iterrows():
+        fila_60 = [
+            limpiar_valor(row_ed.get(col, "")) if col not in ("TIMESTAMP", "USUARIO_REGISTRO") else str(row_ed.get(col, "")).strip()
+            for col in COLUMNAS_OFICIALES
+        ]
+        if not any(str(c).strip() != "" for c in fila_60):
+            continue
+        fila_60[0] = timestamp_str
+        fila_60[1] = f"{usuario_limpio} (OP. EXCEL {timestamp_str})"
+        filas_salida.append(fila_60)
+
+    if nombre_pestana in PESTANAS_ORDENADAS_RANGO:
+        filas_salida = sorted(filas_salida, key=clave_orden_rango_posic)
+
+    for idx_f, fila_f in enumerate(filas_salida, start=2):
+        f_edad, f_serv, f_hijos = formulas_fila_personal(idx_f)
+        fila_f[9] = f_edad
+        fila_f[16] = f_serv
+        fila_f[52] = f_hijos
+
+    matriz_final = [encabezado] + filas_salida
+    ws.clear()
+    ws.update(range_name=f"A1:BH{len(matriz_final)}", values=matriz_final, value_input_option="USER_ENTERED")
+    leer_pestana_df.clear()
 
 def actualizar_fila_personal(nombre_pestana, indice_df, datos_actualizados, usuario_actual, timestamp_str):
     """
@@ -687,12 +753,13 @@ def guardar_lote_parte_diario(filas_nuevas):
     if filas_a_insertar:
         fila_inicio = ultima_fila_ocupada + 1
         fila_fin = fila_inicio + len(filas_a_insertar) - 1
+        if fila_fin > ws.row_count:
+            ws.add_rows(fila_fin - ws.row_count + 200)
         ws.update(
             range_name=f"A{fila_inicio}:T{fila_fin}",
             values=filas_a_insertar,
             value_input_option="USER_ENTERED",
         )
-        # Sincronizar fecha de consulta A5 del tablero gerencial con la primera fecha reportada
         ws.update(range_name="A5", values=[[str(filas_a_insertar[0][1])]], value_input_option="USER_ENTERED")
 
     leer_parte_diario_df.clear()
@@ -1405,6 +1472,12 @@ def buscar_novedad_activa_unidad(df_nov, cedula, posic, fecha_eval):
 # --- 2. ESTADOS DE SESIÓN ---
 if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
+if "rol_usuario" not in st.session_state:
+    st.session_state.rol_usuario = "INVITADO"
+if "admins_activos" not in st.session_state:
+    st.session_state.admins_activos = dict(USUARIOS_ADMINISTRADORES)
+if "invitados_activos" not in st.session_state:
+    st.session_state.invitados_activos = dict(USUARIOS_INVITADOS)
 
 # --- 3. PANTALLA DE LOGIN CON ESTILO NEÓN ---
 def pantalla_login():
@@ -1420,16 +1493,6 @@ def pantalla_login():
 
     col1, col2, col3 = st.columns([1, 2, 1])
     with col2:
-        usuarios_permitidos = {
-            "FERNANDO GONZALEZ": "21895",
-            "LORENZO BOWEN": "10924",
-            "MIRNA RIVERA": "20146",
-            "ALISJHON": "199432",
-            "ALBERTO AYALA": "24561",
-            "DANILO SMITH": "49431",
-            "VICTOR MARTINEZ": "8-846-1381",
-        }
-
         with st.form("login_form"):
             user = st.text_input("👤 Usuario institucional").strip().upper()
             password = st.text_input("🔑 Contraseña", type="password").strip()
@@ -1437,10 +1500,19 @@ def pantalla_login():
             submitted = st.form_submit_button("Iniciar Sesión", use_container_width=True)
 
             if submitted:
-                if user in usuarios_permitidos and usuarios_permitidos[user] == password:
+                admins = st.session_state.admins_activos
+                invitados = st.session_state.invitados_activos
+                if user in admins and admins[user] == password:
                     st.session_state.autenticado = True
                     st.session_state.usuario_actual = user
-                    st.success(f"¡Bienvenido, {user}!")
+                    st.session_state.rol_usuario = "ADMINISTRADOR"
+                    st.success(f"¡Bienvenido, {user} (ADMINISTRADOR)!")
+                    st.rerun()
+                elif user in invitados and invitados[user] == password:
+                    st.session_state.autenticado = True
+                    st.session_state.usuario_actual = user
+                    st.session_state.rol_usuario = "INVITADO"
+                    st.success(f"¡Bienvenido, {user} (INVITADO)!")
                     st.rerun()
                 else:
                     st.error("❌ Usuario o contraseña incorrectos")
@@ -1449,6 +1521,9 @@ def pantalla_login():
 if not st.session_state.autenticado:
     pantalla_login()
 else:
+    rol_actual = st.session_state.get("rol_usuario", "INVITADO")
+    es_admin = rol_actual == "ADMINISTRADOR"
+
     st.markdown(
         '<p class="author">CENTRO DE OPERACIÓN NACIONAL - GESTIÓN DE PERSONAL - ENCARGADA: </p>',
         unsafe_allow_html=True,
@@ -1499,10 +1574,24 @@ else:
     lista_si_no = ["NO", "SÍ"]
     lista_select_si_no = ["SELECCIONAR", "SÍ", "NO"]
 
+    modulos_menu = [
+        "📈 Dashboard Ejecutivo",
+        "➕ Registro Individual",
+        "🔄 Movimiento de Unidades",
+        "🩺 Permisos, Incapacidades, Licencias y Vacaciones",
+        "📋 Parte Diario de Personal",
+        "📊 Consulta de Bases de Datos",
+        "⚖️ Sanciones y Expediente",
+        "🪪 Hoja Mecanizada",
+        "💬 Chat Institucional",
+    ]
+    if es_admin:
+        modulos_menu.append("🛠️ Módulo de Operación")
+
     # --- BARRA LATERAL (SIDEBAR) ---
     with st.sidebar:
         st.write(
-            f"👤 Usuario: **{st.session_state.get('usuario_actual', 'Admin')}**"
+            f"👤 Usuario: **{st.session_state.get('usuario_actual', 'Admin')}** (`{rol_actual}`)"
         )
 
         st.subheader("🕒 Hora Actual")
@@ -1526,17 +1615,7 @@ else:
         st.subheader("Módulos de Operación")
         modulo_activo = st.radio(
             "Seleccione un módulo:",
-            [
-                "📈 Dashboard Ejecutivo",
-                "➕ Registro Individual",
-                "🔄 Movimiento de Unidades",
-                "🩺 Permisos, Incapacidades, Licencias y Vacaciones",
-                "📋 Parte Diario de Personal",
-                "📊 Consulta de Bases de Datos",
-                "⚖️ Sanciones y Expediente",
-                "🪪 Hoja Mecanizada",
-                "💬 Chat Institucional",
-            ],
+            modulos_menu,
             index=0,
             label_visibility="collapsed",
         )
@@ -1544,6 +1623,7 @@ else:
         st.divider()
         if st.button("Cerrar Sesión", use_container_width=True):
             st.session_state.autenticado = False
+            st.session_state.rol_usuario = "INVITADO"
             st.rerun()
 
     tz_pa = pytz.timezone("America/Panama")
@@ -2177,7 +2257,6 @@ else:
                 pos_norm = df_busq_all["POSIC"].apply(limpiar_valor)
                 ced_norm = df_busq_all["CEDULA"].apply(limpiar_valor)
 
-                # Priorizar coincidencia exacta; si no existe, buscar coincidencia parcial
                 df_hits = df_busq_all[(pos_norm == busq_nov_auto) | (ced_norm == busq_nov_auto)]
                 if df_hits.empty:
                     df_hits = df_busq_all[
@@ -2315,9 +2394,9 @@ else:
             else:
                 try:
                     ws_nov = obtener_o_crear_worksheet(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
-                    filas_existentes = len(ws_nov.get_all_values())
-                    fila_destino_nov = filas_existentes + 1
-                    correlativo = max(1, filas_existentes)
+                    valores_nov = ws_nov.get_all_values()
+                    fila_destino_nov = len(valores_nov) + 1
+                    correlativo = siguiente_correlativo_id(valores_nov, f"NOV-{hoy_pa.year}")
                     id_nov = f"NOV-{hoy_pa.year}-{correlativo:03d}"
 
                     f_tot_nov, f_rest_nov, f_alerta_nov = formulas_fila_novedad(fila_destino_nov)
@@ -2453,7 +2532,6 @@ else:
                 key="pd_grp_saliente",
             )
 
-            # Filtrar unidades activas del centro y grupo seleccionados
             if df_activos_maestro.empty:
                 st.warning("⚠️ No hay registros activos cargados en `Plan_de_Recojo` ni `Unidades_Agregadas`.")
             else:
@@ -2461,7 +2539,6 @@ else:
                 if pd_grupo != "TODOS":
                     df_guardia = df_guardia[df_guardia["_GRUPO_NORM"] == pd_grupo]
 
-                # Selector opcional para sumar unidades de apoyo de otro grupo del mismo centro
                 df_apoyo_pool = df_activos_maestro[
                     (df_activos_maestro["_CENTRO_NORM"] == pd_centro)
                     & (~df_activos_maestro.index.isin(df_guardia.index))
@@ -2489,7 +2566,6 @@ else:
                         "Prueba seleccionando `TODOS` en Grupo de Guardia."
                     )
                 else:
-                    # Construir tabla editable con cruce automático contra Permiso,incapacidad,licencia para la fecha inicio
                     filas_editor = []
                     for _, u_row in df_guardia.iterrows():
                         nov_hit = buscar_novedad_activa_unidad(
@@ -2610,7 +2686,6 @@ else:
                                         doc_u = limpiar_valor(r_u["DOCUMENTO_RESPALDO"])
                                         obs_u = limpiar_valor(r_u["OBSERVACION"])
 
-                                        # En proyección multi-día (d_offset > 0), revalidar en vivo si una incapacidad venció o inició ese día
                                         if d_offset > 0:
                                             nov_dia = buscar_novedad_activa_unidad(
                                                 df_novedades_cruce,
@@ -2625,7 +2700,6 @@ else:
                                                 doc_u = nov_dia["doc"]
                                                 obs_u = nov_dia["obs"]
                                             elif "CRUZADO AUTOMÁTICAMENTE" in obs_u:
-                                                # Si ya venció su incapacidad/permiso en este día posterior, vuelve a PRESENTE
                                                 asist_u = "PRESENTE"
                                                 motivo_u = "N/A"
                                                 cruce_u = ""
@@ -2700,7 +2774,6 @@ else:
                 df_dia["_ASIST_UP"] = df_dia["ASISTENCIA_TURNO"].apply(_dash_norm_txt)
                 df_dia["_MOTIVO_UP"] = df_dia["MOTIVO_FALTA"].apply(_dash_norm_txt)
 
-                # KPIs Nacionales de la fecha seleccionada
                 tot_d = len(df_dia)
                 pres_d = int((df_dia["_ASIST_UP"] == "PRESENTE").sum())
                 falt_d = int((df_dia["_ASIST_UP"] == "FALTO").sum())
@@ -2717,7 +2790,6 @@ else:
 
                 st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
 
-                # Cuadro 1 (Izquierda): Consolidado por Centro, Estamento y Cobertura
                 resumen_centros = []
                 for c_nom in lista_centros_8:
                     sub_c = df_dia[df_dia["_CENTRO_UP"] == c_nom]
@@ -2752,7 +2824,6 @@ else:
                     "ESTATUS REPORTE": f"{centros_rep} / 8",
                 })
 
-                # Cuadro 2 (Derecha): Desglose de Faltos por Motivo
                 df_faltos_dia = df_dia[df_dia["_ASIST_UP"] == "FALTO"]
                 motivos_eval = [m for m in lista_motivos_falta if m != "N/A"]
                 rows_motivos = []
@@ -2788,7 +2859,6 @@ else:
 
                 st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
 
-                # Cuadro 3: Distribución de Efectivo Programado por Turno de Servicio y Centro
                 rows_turnos = []
                 for t_nom in lista_turnos_parte:
                     sub_t = df_dia[df_dia["_TURNO_UP"] == t_nom]
@@ -2824,7 +2894,6 @@ else:
 
                 st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
 
-                # Filtrar detalle nominal (se mantiene igual que antes)
                 df_det = df_dia.copy()
                 if centro_vista != "TODOS":
                     df_det = df_det[df_det["_CENTRO_UP"] == centro_vista]
@@ -2850,7 +2919,6 @@ else:
                 )
                 st.dataframe(df_det[cols_mostrar_pd], use_container_width=True, height=380)
 
-                # Ajuste puntual si surge una novedad en medio de un ciclo de varios días
                 if busq_pd_vista != "" and not df_det.empty:
                     st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
                     st.markdown("<h3 style='color: #00ffff;'>✏️ AJUSTE PUNTUAL DE ASISTENCIA / NOVEDAD DEL DÍA</h3>", unsafe_allow_html=True)
@@ -2897,7 +2965,7 @@ else:
                                 st.error(f"❌ Error al actualizar: {e_aj}")
 
             st.markdown("</div>", unsafe_allow_html=True)
-    
+
     # ==========================================
     # MÓDULO 5: CONSULTA Y EDICIÓN DE BASES DE DATOS
     # ==========================================
@@ -2947,7 +3015,6 @@ else:
 
                 st.markdown('<div class="neon-card">', unsafe_allow_html=True)
 
-                # Fila 1: Buscador + filtros institucionales básicos
                 f1, f2, f3, f4 = st.columns([2, 1, 1, 1])
                 busqueda = f1.text_input(
                     "🔎 Buscar por Nombre, Apellido, Posición o Cédula (presiona Enter para editar):",
@@ -2957,7 +3024,6 @@ else:
                 filtro_cen = f3.selectbox("Centro:", _opciones_filtro(df_p, "ASIGNADO_CENTRO"), key=f"{key_prefix}_cen")
                 filtro_sta = f4.selectbox("Estado / Status:", _opciones_filtro(df_p, "ESTADO_STATUS"), key=f"{key_prefix}_sta")
 
-                # Fila 2: Filtros operativos principales (los más solicitados por jefatura)
                 o1, o2, o3, o4, o5 = st.columns(5)
                 filtro_op = o1.selectbox("Operatividad:", _opciones_filtro(df_p, "OPERAT_NO_OPERAT"), key=f"{key_prefix}_op")
                 filtro_dep = o2.selectbox("Departamento:", _opciones_filtro(df_p, "DEPARTAMENTO"), key=f"{key_prefix}_dep")
@@ -2965,7 +3031,6 @@ else:
                 filtro_tur = o4.selectbox("Turno:", _opciones_filtro(df_p, "TURNO"), key=f"{key_prefix}_tur")
                 filtro_grp = o5.selectbox("Grupo:", _opciones_filtro(df_p, "GRUPO"), key=f"{key_prefix}_grp")
 
-                # Desplegable: Filtros avanzados (cualquiera de las 60 columnas) + columnas de descarga
                 with st.expander("🎛️ Filtros Avanzados y Columnas de Descarga (Opcional)", expanded=False):
                     av1, av2, av3, av4, av5 = st.columns(5)
                     filtro_apto = av1.selectbox("Condición Médica:", _opciones_filtro(df_p, "APTO_NO_APTO"), key=f"{key_prefix}_apto")
@@ -2984,7 +3049,6 @@ else:
 
                     st.markdown("<hr style='border:1px dashed #00d4ff; margin: 10px 0;'>", unsafe_allow_html=True)
 
-                    # Selector dinámico para filtrar por cualquiera de las demás columnas de las 60
                     cols_ya_arriba = {
                         "ESTAMENTO", "ASIGNADO_CENTRO", "ESTADO_STATUS",
                         "OPERAT_NO_OPERAT", "DEPARTAMENTO", "RANGO", "TURNO", "GRUPO",
@@ -3054,7 +3118,6 @@ else:
                     else:
                         cols_export = cols_disponibles
 
-                # Aplicación de todos los filtros sobre una copia (solo se exporta lo filtrado)
                 df_filtrado = df_p.copy()
                 if busqueda:
                     mask_b = (
@@ -3468,7 +3531,7 @@ else:
                     },
                 )
 
-            st.markdown("</div>", unsafe_allow_html=True)  
+            st.markdown("</div>", unsafe_allow_html=True)
 
     # ==========================================
     # MÓDULO 5B: SANCIONES, ARRESTOS Y EXPEDIENTE DOCUMENTAL + MINI-DASHBOARD
@@ -3781,8 +3844,9 @@ else:
                 else:
                     try:
                         ws_san = obtener_o_crear_worksheet(PESTANA_SANCIONES, COLUMNAS_SANCIONES)
-                        filas_ex_s = len(ws_san.get_all_values())
-                        id_exp = f"EXP-{hoy_pa.year}-{max(1, filas_ex_s):03d}"
+                        valores_san = ws_san.get_all_values()
+                        correlativo_s = siguiente_correlativo_id(valores_san, f"EXP-{hoy_pa.year}")
+                        id_exp = f"EXP-{hoy_pa.year}-{correlativo_s:03d}"
 
                         enlace_final = san_enlace.strip()
                         aviso_drive = ""
@@ -3817,7 +3881,7 @@ else:
                     except Exception as e_san:
                         st.error(f"❌ Error al guardar en `{PESTANA_SANCIONES}`: {e_san}")
 
-            st.markdown("</div>", unsafe_allow_html=True)    
+            st.markdown("</div>", unsafe_allow_html=True)
 
     # ==========================================
     # MÓDULO 5C: HOJA MECANIZADA INTEGRAL DE PERSONAL (60 CAMPOS + HISTORIALES)
@@ -3894,7 +3958,6 @@ else:
                     pos_hm = limpiar_valor(u_sel.get("POSIC", ""))
                     orig_hm = str(u_sel.get("_ORIGEN_HOJA", ""))
 
-                    # Cruzar historial en Permiso,incapacidad,licencia
                     df_nov_all = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
                     if not df_nov_all.empty:
                         m_nv = (
@@ -3906,7 +3969,6 @@ else:
                     else:
                         df_nov_u = pd.DataFrame(columns=COLUMNAS_NOVEDADES)
 
-                    # Cruzar historial en Sanciones_y_Expediente
                     df_san_all = leer_pestana_df(PESTANA_SANCIONES, COLUMNAS_SANCIONES)
                     if not df_san_all.empty:
                         m_sn = (
@@ -3952,7 +4014,7 @@ else:
                     components.html(html_doc, height=960, scrolling=True)
 
         st.markdown("</div>", unsafe_allow_html=True)
-    
+
     # ==========================================
     # MÓDULO 6: CHAT INSTITUCIONAL EN VIVO (CONECTADO A GOOGLE SHEETS)
     # ==========================================
@@ -4107,3 +4169,190 @@ else:
                         st.error(f"❌ Error al enviar el mensaje: {e_chat}")
 
         st.markdown("</div>", unsafe_allow_html=True)
+
+    # ==========================================
+    # MÓDULO 7: MÓDULO DE OPERACIÓN (EXCLUSIVO ADMINISTRADOR)
+    # ==========================================
+    elif modulo_activo == "🛠️ Módulo de Operación":
+        if not es_admin:
+            st.error("⛔ Acceso restringido: este módulo es exclusivo para usuarios **ADMINISTRADOR**.")
+        else:
+            col_op1, col_op2 = st.columns([5, 1])
+            with col_op1:
+                st.markdown(
+                    "<h1 style='color: #00d4ff; text-shadow: 0 0 12px #00d4ff;'>🛠️ MÓDULO DE OPERACIÓN — EDICIÓN TIPO EXCEL Y ACCESOS</h1>",
+                    unsafe_allow_html=True,
+                )
+            with col_op2:
+                st.write("")
+                if st.button("🔄 Recargar Hojas", use_container_width=True, key="btn_sync_mod_op"):
+                    leer_pestana_df.clear()
+                    st.rerun()
+
+            tab_op_excel, tab_op_accesos = st.tabs([
+                "📊 1. CUADRO EXCEL EDITABLE (PLAN_DE_RECOJO Y UNIDADES_AGREGADAS)",
+                "🔐 2. CONFIGURACIÓN DE USUARIOS (ADMINISTRADORES E INVITADOS)",
+            ])
+
+            with tab_op_excel:
+                st.markdown('<div class="neon-card">', unsafe_allow_html=True)
+                st.caption(
+                    "Edita directamente cualquier celda en el cuadro tipo Excel para **`Plan_de_Recojo`** o **`Unidades_Agregadas`**. "
+                    "Al guardar, se actualizan las filas en Google Sheets, se recalculan fórmulas y se reordena por jerarquía de RANGO + POSIC."
+                )
+
+                op_c1, op_c2, op_c3 = st.columns([1.4, 1.4, 2.2])
+                hoja_op_sel = op_c1.selectbox(
+                    "Selecciona la base de datos:",
+                    [PESTANA_PERSONAL, PESTANA_AGREGADAS],
+                    key="op_excel_hoja_sel",
+                )
+                filtro_centro_op = op_c2.selectbox(
+                    "Filtrar por Centro:",
+                    ["TODOS"] + lista_centros_8,
+                    key="op_excel_centro_f",
+                )
+                busq_op_excel = op_c3.text_input(
+                    "🔎 Filtrar filas por Nombre, Apellido, Cédula o Posición:",
+                    key="op_excel_busq",
+                ).strip().upper()
+
+                df_op_base = leer_pestana_df(hoja_op_sel, COLUMNAS_OFICIALES).copy()
+
+                if df_op_base.empty:
+                    st.warning(f"⚠️ La pestaña **`{hoja_op_sel}`** no tiene registros.")
+                else:
+                    # Asegurar que todas las columnas oficiales existan en orden
+                    for col_o in COLUMNAS_OFICIALES:
+                        if col_o not in df_op_base.columns:
+                            df_op_base[col_o] = ""
+                    df_op_base = df_op_base[COLUMNAS_OFICIALES].astype(str)
+
+                    mask_op = pd.Series([True] * len(df_op_base), index=df_op_base.index)
+                    if filtro_centro_op != "TODOS":
+                        centros_fila = df_op_base["ASIGNADO_CENTRO"].apply(
+                            lambda x: DASH_MAPA_CENTROS.get(_dash_norm_txt(x), _dash_norm_txt(x).replace("/", ""))
+                        )
+                        mask_op = mask_op & (centros_fila == filtro_centro_op)
+
+                    if busq_op_excel:
+                        mask_txt = (
+                            df_op_base["CEDULA"].str.upper().str.contains(busq_op_excel, na=False, regex=False)
+                            | df_op_base["NOMBRE"].str.upper().str.contains(busq_op_excel, na=False, regex=False)
+                            | df_op_base["APELLIDO"].str.upper().str.contains(busq_op_excel, na=False, regex=False)
+                            | df_op_base["POSIC"].str.upper().str.contains(busq_op_excel, na=False, regex=False)
+                        )
+                        mask_op = mask_op & mask_txt
+
+                    df_op_visible = df_op_base[mask_op].copy()
+                    st.markdown(
+                        f"**Hoja activa:** `{hoja_op_sel}` · **Filas visibles en cuadro:** `{len(df_op_visible)}` de `{len(df_op_base)}` · "
+                        f"**Columnas editables:** `{len(COLUMNAS_OFICIALES)}`"
+                    )
+
+                    editor_op_key = f"grid_excel_op_{hoja_op_sel}_{filtro_centro_op}_{busq_op_excel}"
+                    df_op_editado = st.data_editor(
+                        df_op_visible,
+                        use_container_width=True,
+                        hide_index=False,
+                        num_rows="dynamic",
+                        height=520,
+                        key=editor_op_key,
+                    )
+
+                    if st.button(
+                        f"💾 Guardar Cambios del Cuadro Excel en {hoja_op_sel}",
+                        use_container_width=True,
+                        key="btn_guardar_grid_op",
+                    ):
+                        try:
+                            # Fusionar cambios sobre la tabla completa para no perder filas ocultas por filtro
+                            df_final_guardar = df_op_base.copy()
+                            indices_existentes = [i for i in df_op_editado.index if i in df_final_guardar.index]
+                            for idx_row in indices_existentes:
+                                for col_c in COLUMNAS_OFICIALES:
+                                    df_final_guardar.loc[idx_row, col_c] = df_op_editado.loc[idx_row, col_c]
+
+                            # Si el usuario agregó filas nuevas desde el editor
+                            indices_nuevos = [i for i in df_op_editado.index if i not in df_final_guardar.index]
+                            if indices_nuevos:
+                                df_final_guardar = pd.concat(
+                                    [df_final_guardar, df_op_editado.loc[indices_nuevos, COLUMNAS_OFICIALES]],
+                                    ignore_index=True,
+                                )
+
+                            guardar_cambios_lote_personal(
+                                nombre_pestana=hoja_op_sel,
+                                df_editado_completo=df_final_guardar,
+                                usuario_actual=st.session_state.get("usuario_actual", "ADMINISTRADOR"),
+                                timestamp_str=timestamp_actual,
+                            )
+                            st.success(f"✔️ Cambios guardados y sincronizados en **`{hoja_op_sel}`**.")
+                            st.rerun()
+                        except Exception as e_gop:
+                            st.error(f"❌ Error al guardar los cambios del cuadro Excel: {e_gop}")
+
+                st.markdown("</div>", unsafe_allow_html=True)
+
+            with tab_op_accesos:
+                st.markdown('<div class="neon-card">', unsafe_allow_html=True)
+                st.caption(
+                    "Administra los accesos de usuarios **ADMINISTRADOR** e **INVITADO**. "
+                    "Los usuarios **INVITADO** no ven este módulo de operación; las vistas/datos específicos para invitados se irán configurando sobre la marcha."
+                )
+
+                acc1, acc2 = st.columns(2)
+                with acc1:
+                    st.markdown("<h3 style='color: #00ffff;'>👑 Usuarios ADMINISTRADOR</h3>", unsafe_allow_html=True)
+                    df_adm_cfg = pd.DataFrame([
+                        {"USUARIO": u, "CONTRASENA": p, "ROL": "ADMINISTRADOR"}
+                        for u, p in st.session_state.admins_activos.items()
+                    ])
+                    ed_adm = st.data_editor(
+                        df_adm_cfg,
+                        use_container_width=True,
+                        hide_index=True,
+                        num_rows="dynamic",
+                        key="cfg_tabla_admins",
+                    )
+
+                with acc2:
+                    st.markdown("<h3 style='color: #00ffff;'>🎟️ Usuarios INVITADO</h3>", unsafe_allow_html=True)
+                    df_inv_cfg = pd.DataFrame([
+                        {"USUARIO": u, "CONTRASENA": p, "ROL": "INVITADO"}
+                        for u, p in st.session_state.invitados_activos.items()
+                    ])
+                    ed_inv = st.data_editor(
+                        df_inv_cfg,
+                        use_container_width=True,
+                        hide_index=True,
+                        num_rows="dynamic",
+                        key="cfg_tabla_invitados",
+                    )
+
+                if st.button("💾 Aplicar Configuración de Accesos (Administradores e Invitados)", use_container_width=True, key="btn_save_accesos"):
+                    nuevos_adm = {}
+                    for _, r_a in ed_adm.iterrows():
+                        u_a = limpiar_valor(r_a.get("USUARIO", ""))
+                        p_a = str(r_a.get("CONTRASENA", "")).strip()
+                        if u_a and p_a:
+                            nuevos_adm[u_a] = p_a
+
+                    nuevos_inv = {}
+                    for _, r_i in ed_inv.iterrows():
+                        u_i = limpiar_valor(r_i.get("USUARIO", ""))
+                        p_i = str(r_i.get("CONTRASENA", "")).strip()
+                        if u_i and p_i:
+                            nuevos_inv[u_i] = p_i
+
+                    if not nuevos_adm:
+                        st.error("❌ Debe existir al menos un usuario ADMINISTRADOR activo.")
+                    else:
+                        st.session_state.admins_activos = nuevos_adm
+                        st.session_state.invitados_activos = nuevos_inv
+                        st.success(
+                            f"✔️ Accesos actualizados en sesión: **{len(nuevos_adm)} ADMINISTRADOR(ES)** y "
+                            f"**{len(nuevos_inv)} INVITADO(S)**."
+                        )
+
+                st.markdown("</div>", unsafe_allow_html=True)
