@@ -1407,7 +1407,14 @@ def parsear_fecha_simple(val):
         return None
     if isinstance(val, (datetime, date, pd.Timestamp)):
         return val.date() if isinstance(val, datetime) else val
-    dt = pd.to_datetime(str(val).strip(), errors="coerce", dayfirst=True)
+    s = str(val).strip()
+    m_iso = re.match(r"^(\d{4})-(\d{2})-(\d{2})", s)
+    if m_iso:
+        try:
+            return date(int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3)))
+        except ValueError:
+            pass
+    dt = pd.to_datetime(s, errors="coerce", dayfirst=True)
     return dt.date() if pd.notna(dt) else None
 
 def calcular_anios(fecha_ref, hoy):
