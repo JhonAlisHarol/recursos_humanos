@@ -1452,7 +1452,6 @@ def calcular_alerta_reintegro(fecha_inicio, fecha_fin, estado_tramite, hoy):
 
     dias_restantes = (fecha_fin - hoy).days
     return f"DÍAS RESTANTES: {dias_restantes} · DEBE REINCORPORARSE EL {reintegro_str}"
-    )
 
 def buscar_novedad_activa_unidad(df_nov, cedula, posic, fecha_eval):
     """
