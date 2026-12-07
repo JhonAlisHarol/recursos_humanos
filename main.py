@@ -1450,7 +1450,7 @@ if not st.session_state.autenticado:
     pantalla_login()
 else:
     st.markdown(
-        '<p class="author">CENTRO DE OPERACIÓN NACIONAL - GESTIÓN DE PERSONAL</p>',
+        '<p class="author">CENTRO DE OPERACIÓN NACIONAL - GESTIÓN DE PERSONAL - ENCARGADA: </p>',
         unsafe_allow_html=True,
     )
 
