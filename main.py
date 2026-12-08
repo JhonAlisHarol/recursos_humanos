@@ -256,7 +256,6 @@ COLUMNAS_OFICIALES = [
     "TALLA_ZAPATOS", "TALLA_QUEPI", "TALLA_CORREA",
 ]
 
-# Esquema gerencial de 27 columnas (sin PLACA_METALICA) para Permiso,incapacidad,licencia
 COLUMNAS_NOVEDADES = [
     "ID_NOVEDAD", "TIMESTAMP", "USUARIO_REGISTRO", "RANGO", "POSIC",
     "NOMBRE", "APELLIDO", "CEDULA", "ESTAMENTO", "ASIGNADO_CENTRO",
@@ -267,7 +266,6 @@ COLUMNAS_NOVEDADES = [
     "OBSERVACION",
 ]
 
-# Esquema unificado de 20 columnas de la tabla diaria (A20:T20 en Parte_Diario_Personal)
 COLUMNAS_PARTE_DIARIO = [
     "ID_REGISTRO", "FECHA_PARTE", "HORA_REGISTRO", "USUARIO_REGISTRO",
     "CENTRO", "TURNO", "GRUPO_GUARDIA", "DEPARTAMENTO", "RANGO", "POSIC",
@@ -289,43 +287,16 @@ COLUMNAS_SANCIONES = [
 ]
 
 JERARQUIA_RANGOS = {
-    "COMISIONADO": 1,
-    "COMISIONADO (A)": 1,
-    "COMISIONADA": 1,
-    "COM.": 1,
-    "SUBCOMISIONADO": 2,
-    "SUBCOMISIONADA": 2,
-    "SUBCOM.": 2,
-    "SUBCOM": 2,
-    "MAYOR": 3,
-    "CAPITÁN": 4,
-    "CAPITAN": 4,
-    "TENIENTE": 5,
-    "SUBTENIENTE": 6,
-    "SARGENTO 1º": 7,
-    "SARGENTO 1°": 7,
-    "SARGENTO 1RO": 7,
-    "SARGENTO PRIMERO": 7,
-    "SARGENTO 2º": 8,
-    "SARGENTO 2°": 8,
-    "SARGENTO 2DO": 8,
-    "SARGENTO SEGUNDO": 8,
-    "CABO 1º": 9,
-    "CABO 1°": 9,
-    "CABO 1RO": 9,
-    "CABO PRIMERO": 9,
-    "CABO 2º": 10,
-    "CABO 2°": 10,
-    "CABO 2DO": 10,
-    "CABO SEGUNDO": 10,
-    "AGENTE": 11,
-    "MINSEG": 12,
-    "M.N.J.": 13,
-    "M.N.J": 13,
-    "MNJ": 13,
+    "COMISIONADO": 1, "COMISIONADO (A)": 1, "COMISIONADA": 1, "COM.": 1,
+    "SUBCOMISIONADO": 2, "SUBCOMISIONADA": 2, "SUBCOM.": 2, "SUBCOM": 2,
+    "MAYOR": 3, "CAPITÁN": 4, "CAPITAN": 4, "TENIENTE": 5, "SUBTENIENTE": 6,
+    "SARGENTO 1º": 7, "SARGENTO 1°": 7, "SARGENTO 1RO": 7, "SARGENTO PRIMERO": 7,
+    "SARGENTO 2º": 8, "SARGENTO 2°": 8, "SARGENTO 2DO": 8, "SARGENTO SEGUNDO": 8,
+    "CABO 1º": 9, "CABO 1°": 9, "CABO 1RO": 9, "CABO PRIMERO": 9,
+    "CABO 2º": 10, "CABO 2°": 10, "CABO 2DO": 10, "CABO SEGUNDO": 10,
+    "AGENTE": 11, "MINSEG": 12, "M.N.J.": 13, "M.N.J": 13, "MNJ": 13,
 }
 
-# --- CONSTANTES Y MAPEOS DEL DASHBOARD EJECUTIVO DINÁMICO ---
 DASH_CENTROS_OFICIALES = [
     "CON", "CORCOL", "COMCH", "COMDA", "COMAR", "COMSAM", "COMCHEP", "CEVIBO",
 ]
@@ -338,95 +309,38 @@ DASH_RANGOS_OFICIALES = [
 ]
 
 DASH_MAPA_CENTROS = {
-    "CON": "CON",
-    "C.O.N": "CON",
-    "C.O.N.": "CON",
-    "CORCOL": "CORCOL",
-    "COR/COL": "CORCOL",
-    "COR-COLÓN": "CORCOL",
-    "COR-COLON": "CORCOL",
-    "COMCH": "COMCH",
-    "COM/CH": "COMCH",
-    "COM CH": "COMCH",
-    "COMDA": "COMDA",
-    "COM/DA": "COMDA",
-    "COM DA": "COMDA",
-    "CALLE B SUR DAVID": "COMDA",
-    "COMAR": "COMAR",
-    "COM/AR": "COMAR",
-    "COM AR": "COMAR",
-    "COMSAM": "COMSAM",
-    "COM/SAM": "COMSAM",
-    "COM SAM": "COMSAM",
-    "COMCHEP": "COMCHEP",
-    "COM/CHEP": "COMCHEP",
-    "COM CHEP": "COMCHEP",
-    "CEVIBO": "CEVIBO",
-    "CE/VIBO": "CEVIBO",
-    "CEVI/BO": "CEVIBO",
+    "CON": "CON", "C.O.N": "CON", "C.O.N.": "CON",
+    "CORCOL": "CORCOL", "COR/COL": "CORCOL", "COR-COLÓN": "CORCOL", "COR-COLON": "CORCOL",
+    "COMCH": "COMCH", "COM/CH": "COMCH", "COM CH": "COMCH",
+    "COMDA": "COMDA", "COM/DA": "COMDA", "COM DA": "COMDA", "CALLE B SUR DAVID": "COMDA",
+    "COMAR": "COMAR", "COM/AR": "COMAR", "COM AR": "COMAR",
+    "COMSAM": "COMSAM", "COM/SAM": "COMSAM", "COM SAM": "COMSAM",
+    "COMCHEP": "COMCHEP", "COM/CHEP": "COMCHEP", "COM CHEP": "COMCHEP",
+    "CEVIBO": "CEVIBO", "CE/VIBO": "CEVIBO", "CEVI/BO": "CEVIBO",
 }
 
 DASH_MAPA_ESTAMENTOS = {
-    "P.N": "PNP",
-    "P.N.": "PNP",
-    "PN": "PNP",
-    "PNP": "PNP",
-    "POLICIA NACIONAL": "PNP",
-    "POLICÍA NACIONAL": "PNP",
-    "SENAN": "SENAN",
-    "SENAFRONT": "SENAFRONT",
-    "SNFR": "SENAFRONT",
-    "S.N.F": "SENAFRONT",
-    "S.N.F.": "SENAFRONT",
-    "MINSEG": "MINSEG",
-    "MNJ": "MNJ",
-    "M.N.J": "MNJ",
-    "M.N.J.": "MNJ",
+    "P.N": "PNP", "P.N.": "PNP", "PN": "PNP", "PNP": "PNP",
+    "POLICIA NACIONAL": "PNP", "POLICÍA NACIONAL": "PNP",
+    "SENAN": "SENAN", "SENAFRONT": "SENAFRONT", "SNFR": "SENAFRONT",
+    "S.N.F": "SENAFRONT", "S.N.F.": "SENAFRONT", "MINSEG": "MINSEG",
+    "MNJ": "MNJ", "M.N.J": "MNJ", "M.N.J.": "MNJ",
 }
 
 DASH_MAPA_RANGOS = {
-    "COMISIONADO": "COMISIONADO",
-    "COMISIONADO (A)": "COMISIONADO",
-    "COMISIONADA": "COMISIONADO",
-    "COM.": "COMISIONADO",
-    "SUBCOMISIONADO": "SUBCOMISIONADO",
-    "SUBCOMISIONADA": "SUBCOMISIONADO",
-    "SUBCOM.": "SUBCOMISIONADO",
-    "SUBCOM": "SUBCOMISIONADO",
-    "MAYOR": "MAYOR",
-    "CAPITÁN": "CAPITÁN",
-    "CAPITAN": "CAPITÁN",
-    "CAP.": "CAPITÁN",
-    "TENIENTE": "TENIENTE",
-    "TTE.": "TENIENTE",
-    "SUBTENIENTE": "SUBTENIENTE",
-    "SUBTTE.": "SUBTENIENTE",
-    "SARGENTO 1º": "SARGENTO 1º",
-    "SARGENTO 1°": "SARGENTO 1º",
-    "SARGENTO 1RO": "SARGENTO 1º",
-    "SARGENTO PRIMERO": "SARGENTO 1º",
-    "SGTO 1º": "SARGENTO 1º",
-    "SGTO 1°": "SARGENTO 1º",
-    "SARGENTO 2º": "SARGENTO 2º",
-    "SARGENTO 2°": "SARGENTO 2º",
-    "SARGENTO 2DO": "SARGENTO 2º",
-    "SARGENTO SEGUNDO": "SARGENTO 2º",
-    "SGTO 2º": "SARGENTO 2º",
-    "SGTO 2°": "SARGENTO 2º",
-    "CABO 1º": "CABO 1º",
-    "CABO 1°": "CABO 1º",
-    "CABO 1RO": "CABO 1º",
-    "CABO PRIMERO": "CABO 1º",
-    "CABO 2º": "CABO 2º",
-    "CABO 2°": "CABO 2º",
-    "CABO 2DO": "CABO 2º",
-    "CABO SEGUNDO": "CABO 2º",
-    "AGENTE": "AGENTE",
-    "MINSEG": "MINSEG",
-    "MNJ": "MNJ",
-    "M.N.J": "MNJ",
-    "M.N.J.": "MNJ",
+    "COMISIONADO": "COMISIONADO", "COMISIONADO (A)": "COMISIONADO", "COMISIONADA": "COMISIONADO", "COM.": "COMISIONADO",
+    "SUBCOMISIONADO": "SUBCOMISIONADO", "SUBCOMISIONADA": "SUBCOMISIONADO", "SUBCOM.": "SUBCOMISIONADO", "SUBCOM": "SUBCOMISIONADO",
+    "MAYOR": "MAYOR", "CAPITÁN": "CAPITÁN", "CAPITAN": "CAPITÁN", "CAP.": "CAPITÁN",
+    "TENIENTE": "TENIENTE", "TTE.": "TENIENTE", "SUBTENIENTE": "SUBTENIENTE", "SUBTTE.": "SUBTENIENTE",
+    "SARGENTO 1º": "SARGENTO 1º", "SARGENTO 1°": "SARGENTO 1º", "SARGENTO 1RO": "SARGENTO 1º", "SARGENTO PRIMERO": "SARGENTO 1º",
+    "SGTO 1º": "SARGENTO 1º", "SGTO 1°": "SARGENTO 1º",
+    "SARGENTO 2º": "SARGENTO 2º", "SARGENTO 2°": "SARGENTO 2º", "SARGENTO 2DO": "SARGENTO 2º", "SARGENTO SEGUNDO": "SARGENTO 2º",
+    "SGTO 2º": "SARGENTO 2º", "SGTO 2°": "SARGENTO 2º",
+    "CABO 1º": "CABO 1º", "CABO 1°": "CABO 1º", "CABO 1RO": "CABO 1º", "CABO PRIMERO": "CABO 1º",
+    "CABO 2º": "CABO 2º", "CABO 2°": "CABO 2º", "CABO 2DO": "CABO 2º", "CABO SEGUNDO": "CABO 2º",
+    "AGENTE": "AGENTE", "MINSEG": "MINSEG", "MNJ": "MNJ", "M.N.J": "MNJ", "M.N.J.": "MNJ",
 }
+
 
 def _dash_norm_txt(val):
     if val is None or (isinstance(val, float) and pd.isna(val)):
@@ -493,11 +407,6 @@ def _normalizar_base_dashboard(df_recojo, df_agregadas):
     return df[df["CENTRO_NORM"].isin(DASH_CENTROS_OFICIALES)].copy()
 
 def _normalizar_vacaciones_jubilacion(df_jpt):
-    """
-    Filtra dinámicamente desde Vac.Jubilacion_U.Prestados_U.Trasladados
-    ÚNICAMENTE el efectivo con ESTADO_STATUS correspondiente a VACACION POR JUBILACION
-    (excluyendo JUBILADO, TRASLADADOS, PRESTADO, DEFUCION y ASIGNADO).
-    """
     if df_jpt is None or df_jpt.empty:
         return pd.DataFrame(columns=["CENTRO_NORM", "ESTAMENTO_NORM"])
 
@@ -523,14 +432,12 @@ def _normalizar_vacaciones_jubilacion(df_jpt):
     return df_vac[df_vac["CENTRO_NORM"].isin(DASH_CENTROS_OFICIALES)].copy()
 
 def formulas_fila_personal(num_fila):
-    """Devuelve fórmulas dinámicas de Google Sheets con TODAY() para EDAD, ANOS_SERVICIOS y TOTAL_HIJOS."""
     f_edad = f'=IF(ISBLANK(I{num_fila}),"",DATEDIF(I{num_fila},TODAY(),"Y"))'
     f_serv = f'=IF(ISBLANK(P{num_fila}),"",DATEDIF(P{num_fila},TODAY(),"Y"))'
     f_hijos = f'=IF(AND(ISBLANK(AY{num_fila}),ISBLANK(AZ{num_fila})),"",SUM(AY{num_fila}:AZ{num_fila}))'
     return f_edad, f_serv, f_hijos
 
 def formulas_fila_novedad(num_fila):
-    """Devuelve fórmulas dinámicas de Google Sheets con TODAY() para días totales, restantes y alerta de reincorporación."""
     f_tot = f'=IF(OR(ISBLANK(R{num_fila}),ISBLANK(S{num_fila})),"",S{num_fila}-R{num_fila}+1)'
     f_rest = f'=IF(ISBLANK(S{num_fila}),"",MAX(0,S{num_fila}-TODAY()))'
     f_alerta = (
@@ -553,7 +460,6 @@ def clave_orden_rango_posic(fila):
     return (peso_rango, peso_posic, str(fila[6]).strip().upper(), str(fila[5]).strip().upper())
 
 def siguiente_correlativo_id(valores_hoja, prefijo_anio):
-    """Obtiene el siguiente número correlativo sin colisiones aunque se borren filas."""
     max_num = 0
     patron = re.compile(rf"^{re.escape(prefijo_anio)}-(\d+)$")
     for fila in valores_hoja[1:]:
@@ -597,12 +503,6 @@ def obtener_o_crear_worksheet(nombre_pestana, columnas_hdr=None):
     return ws
 
 def ordenar_pestana_por_rango(nombre_pestana):
-    """
-    Reordena por jerarquía de RANGO + POSIC las pestañas activas de centros
-    (Plan_de_Recojo y Unidades_Agregadas) y mantiene las fórmulas dinámicas
-    con TODAY() en EDAD (J), ANOS_SERVICIOS (Q) y TOTAL_HIJOS (BA).
-    No modifica Vac.Jubilacion_U.Prestados_U.Trasladados.
-    """
     if nombre_pestana not in PESTANAS_ORDENADAS_RANGO:
         return
 
@@ -632,10 +532,6 @@ def ordenar_pestana_por_rango(nombre_pestana):
     ws.update(range_name=f"A1:BH{len(matriz_final)}", values=matriz_final, value_input_option="USER_ENTERED")
 
 def guardar_cambios_lote_personal(nombre_pestana, df_editado_completo, usuario_actual, timestamp_str):
-    """
-    Guarda ediciones masivas o puntuales desde el cuadro tipo Excel del Módulo de Operación
-    en Plan_de_Recojo o Unidades_Agregadas, recalculando fórmulas y reordenando por rango/posición.
-    """
     ws = obtener_o_crear_worksheet(nombre_pestana, COLUMNAS_OFICIALES)
     todos = ws.get_all_values()
     encabezado = todos[0][:len(COLUMNAS_OFICIALES)] if todos else COLUMNAS_OFICIALES
@@ -670,11 +566,6 @@ def guardar_cambios_lote_personal(nombre_pestana, df_editado_completo, usuario_a
     leer_pestana_df.clear()
 
 def actualizar_fila_personal(nombre_pestana, indice_df, datos_actualizados, usuario_actual, timestamp_str):
-    """
-    Actualiza una fila específica en Plan_de_Recojo, Unidades_Agregadas o
-    Vac.Jubilacion_U.Prestados_U.Trasladados sin alterar el resto de registros,
-    registrando quién hizo el cambio en USUARIO_REGISTRO y TIMESTAMP.
-    """
     ws = obtener_o_crear_worksheet(nombre_pestana, COLUMNAS_OFICIALES)
     todos = ws.get_all_values()
     fila_sheet = indice_df + 2
@@ -706,10 +597,6 @@ def actualizar_fila_personal(nombre_pestana, indice_df, datos_actualizados, usua
 
 @st.cache_data(ttl=60)
 def leer_parte_diario_df():
-    """
-    Lee únicamente la tabla transaccional de Parte_Diario_Personal (fila 20 encabezados, filas 21+ datos),
-    preservando intacto el tablero ejecutivo superior (A1:T19).
-    """
     try:
         ws = obtener_o_crear_worksheet(PESTANA_PARTE_DIARIO, COLUMNAS_PARTE_DIARIO)
         valores = ws.get_all_values()
@@ -739,11 +626,6 @@ def leer_parte_diario_df():
         return pd.DataFrame(columns=COLUMNAS_PARTE_DIARIO)
 
 def guardar_lote_parte_diario(filas_nuevas):
-    """
-    Inserta múltiples filas de parte diario en Parte_Diario_Personal (a partir de fila 21),
-    actualizando también la fecha de consulta A5 en el tablero superior y evitando duplicados exactos
-    de (FECHA_PARTE + CENTRO + TURNO + CEDULA/POSIC).
-    """
     if not filas_nuevas:
         return 0, 0
 
@@ -800,7 +682,6 @@ def actualizar_fila_parte_diario(row_sheet, fila_20):
 
 @st.cache_data(ttl=10)
 def leer_chat_df():
-    """Lee los mensajes compartidos de la pestaña Chat_Institucional con caché de 10 s."""
     try:
         ws = obtener_o_crear_worksheet(PESTANA_CHAT, COLUMNAS_CHAT)
         valores = ws.get_all_values()
@@ -819,7 +700,6 @@ def leer_chat_df():
         return pd.DataFrame(columns=COLUMNAS_CHAT)
 
 def actualizar_fila_sancion(indice_df, nuevo_estado, nuevo_enlace, nota_extra, usuario_actual, timestamp_str):
-    """Actualiza estado, enlace de respaldo o nota en Sanciones_y_Expediente."""
     ws = obtener_o_crear_worksheet(PESTANA_SANCIONES, COLUMNAS_SANCIONES)
     todos = ws.get_all_values()
     fila_sheet = indice_df + 2
@@ -841,7 +721,6 @@ def actualizar_fila_sancion(indice_df, nuevo_estado, nuevo_enlace, nota_extra, u
     leer_pestana_df.clear()
 
 def subir_respaldo_expediente_drive(archivo_subido, nombre_archivo, carpeta_destino="Expedientes_CON_RRHH"):
-    """Sube un PDF o imagen a la carpeta compartida de Google Drive y devuelve su enlace webViewLink."""
     import json as _json
     from google.auth.transport.requests import AuthorizedSession
 
@@ -891,6 +770,7 @@ def subir_respaldo_expediente_drive(archivo_subido, nombre_archivo, carpeta_dest
         raise RuntimeError(f"Drive rechazó la subida ({resp_up.status_code}): {resp_up.text[:160]}")
     return resp_up.json().get("webViewLink", "")
 
+
 SECCIONES_HOJA_MECANIZADA = [
     ("1. IDENTIFICACIÓN PERSONAL Y DATOS DE SERVICIO", [
         ("Rango", "RANGO"), ("Posición", "POSIC"), ("N.° Placa Metálica", "PLACA_METALICA"),
@@ -938,7 +818,6 @@ SECCIONES_HOJA_MECANIZADA = [
 ]
 
 def generar_html_hoja_mecanizada(unidad_dict, origen_hoja, df_nov_u, df_san_u, usuario_emite, timestamp_str, foto_b64="", foto_mime="image/png"):
-    """Genera el documento HTML oficial (tamaño Carta) con los 60 campos, novedades, sanciones y botón de impresión/PDF."""
     def _v(k):
         val = str(unidad_dict.get(k, "")).strip()
         return html.escape(val) if val else "—"
@@ -969,7 +848,6 @@ def generar_html_hoja_mecanizada(unidad_dict, origen_hoja, df_nov_u, df_san_u, u
             f"<table class='grid-tbl'>{''.join(celdas)}</table>"
         )
 
-    # Sección 8: Permisos, Incapacidades, Licencias y Vacaciones
     if df_nov_u is not None and not df_nov_u.empty:
         filas_n = []
         for _, rn in df_nov_u.iterrows():
@@ -994,7 +872,6 @@ def generar_html_hoja_mecanizada(unidad_dict, origen_hoja, df_nov_u, df_san_u, u
     else:
         tabla_nov_html = "<div class='empty-box'>Sin permisos, incapacidades, licencias ni vacaciones registradas en sistema.</div>"
 
-    # Sección 9: Cuadro Disciplinario, Sanciones y Expediente Documental
     if df_san_u is not None and not df_san_u.empty:
         filas_s = []
         for _, rs in df_san_u.iterrows():
@@ -1100,7 +977,6 @@ def generar_html_hoja_mecanizada(unidad_dict, origen_hoja, df_nov_u, df_san_u, u
 </html>"""
 
 def generar_excel_hoja_mecanizada(unidad_dict, origen_hoja, df_nov_u, df_san_u, usuario_emite, timestamp_str):
-    """Genera la Hoja Mecanizada oficial formateada en Excel (.xlsx) lista para imprimir."""
     import openpyxl
     from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
@@ -1157,7 +1033,6 @@ def generar_excel_hoja_mecanizada(unidad_dict, origen_hoja, df_nov_u, df_san_u, 
             fila_r += 1
         fila_r += 1
 
-    # Sección 8: Novedades
     ws.merge_cells(start_row=fila_r, start_column=1, end_row=fila_r, end_column=6)
     ws.cell(fila_r, 1, "8. HISTORIAL DE PERMISOS, INCAPACIDADES, LICENCIAS Y VACACIONES").font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
     ws.cell(fila_r, 1).fill = fill_sec
@@ -1189,7 +1064,6 @@ def generar_excel_hoja_mecanizada(unidad_dict, origen_hoja, df_nov_u, df_san_u, 
         fila_r += 1
 
     fila_r += 1
-    # Sección 9: Sanciones y Expediente
     ws.merge_cells(start_row=fila_r, start_column=1, end_row=fila_r, end_column=6)
     ws.cell(fila_r, 1, "9. CUADRO DISCIPLINARIO, SANCIONES Y EXPEDIENTE DOCUMENTAL").font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
     ws.cell(fila_r, 1).fill = fill_sec
@@ -1231,8 +1105,214 @@ def generar_excel_hoja_mecanizada(unidad_dict, origen_hoja, df_nov_u, df_san_u, 
     wb.save(buf)
     return buf.getvalue()
 
+
+def _pdf_cell_str(val):
+    if val is None:
+        return ""
+    return str(val).strip()
+
+
+def generar_pdf_parte_diario_ejecutivo(
+    fecha_corte,
+    filtro_txt,
+    usuario_emite,
+    timestamp_str,
+    kpis_dict,
+    df_c1_centros,
+    df_c2_motivos,
+    df_c3_turnos,
+    df_c4_faltos,
+):
+    """Genera el PDF ejecutivo del Parte Diario en 1 página horizontal (cuadros numéricos + detalle exclusivo de FALTO)."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+
+    buf = BytesIO()
+    page_w, _ = landscape(letter)
+    margin_x = 18
+    margin_y = 16
+    avail_w = page_w - 2 * margin_x
+
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=landscape(letter),
+        leftMargin=margin_x,
+        rightMargin=margin_x,
+        topMargin=margin_y,
+        bottomMargin=margin_y,
+    )
+    styles = getSampleStyleSheet()
+    st_title = ParagraphStyle("TitleParte", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=11, leading=13, textColor=colors.HexColor("#0E284A"), spaceAfter=2)
+    st_sub = ParagraphStyle("SubParte", parent=styles["Normal"], fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=colors.HexColor("#334155"), spaceAfter=5)
+    st_sec = ParagraphStyle("SecParte", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=8.5, leading=10.5, textColor=colors.HexColor("#0E284A"), spaceBefore=3, spaceAfter=2)
+    st_cell = ParagraphStyle("CellParte", parent=styles["Normal"], fontName="Helvetica", fontSize=6.6, leading=8.0, textColor=colors.HexColor("#111827"))
+    st_hdr = ParagraphStyle("HdrParte", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=6.6, leading=8.0, textColor=colors.white)
+
+    elems = [
+        Paragraph("MINISTERIO DE SEGURIDAD PÚBLICA · CENTRO DE OPERACIÓN NACIONAL (CON-C5) — PARTE DIARIO EJECUTIVO", st_title),
+        Paragraph(
+            f"<b>Fecha Corte:</b> {_pdf_cell_str(fecha_corte)} &nbsp;|&nbsp; "
+            f"<b>Filtro:</b> {_pdf_cell_str(filtro_txt)} &nbsp;|&nbsp; "
+            f"<b>Programado:</b> {kpis_dict.get('programado', 0)} &nbsp;|&nbsp; "
+            f"<b>Presentes:</b> {kpis_dict.get('presentes', 0)} &nbsp;|&nbsp; "
+            f"<b>Faltos:</b> {kpis_dict.get('faltos', 0)} &nbsp;|&nbsp; "
+            f"<b>Cobertura:</b> {kpis_dict.get('cobertura', '0.0%')} &nbsp;|&nbsp; "
+            f"<b>Centros:</b> {kpis_dict.get('centros_rep', '0 / 8')}",
+            st_sub,
+        ),
+    ]
+
+    def _build_grid_table(df_src, col_widths=None, font_sz=6.6):
+        hdrs = [Paragraph(_pdf_cell_str(c), st_hdr) for c in df_src.columns]
+        rows_data = [hdrs]
+        n_rows = len(df_src)
+        for r_idx, (_, r_vals) in enumerate(df_src.iterrows()):
+            is_total = (r_idx == n_rows - 1) and ("TOTAL" in _pdf_cell_str(r_vals.iloc[0]).upper())
+            row_cells = []
+            for c_idx, v in enumerate(r_vals):
+                p_style = ParagraphStyle(f"cp_{r_idx}_{c_idx}", parent=st_cell, fontSize=font_sz, leading=font_sz + 1.4, fontName="Helvetica-Bold" if is_total else "Helvetica")
+                row_cells.append(Paragraph(_pdf_cell_str(v), p_style))
+            rows_data.append(row_cells)
+        tbl = Table(rows_data, colWidths=col_widths, repeatRows=1)
+        cmds = [
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0E284A")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#94A3B8")),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING", (0, 0), (-1, -1), 2),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ("LEFTPADDING", (0, 0), (-1, -1), 3),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+        ]
+        if n_rows > 0 and "TOTAL" in _pdf_cell_str(df_src.iloc[-1, 0]).upper():
+            cmds.append(("BACKGROUND", (0, n_rows), (-1, n_rows), colors.HexColor("#DBEAFE")))
+        tbl.setStyle(TableStyle(cmds))
+        return tbl
+
+    if df_c1_centros is not None and not df_c1_centros.empty and df_c2_motivos is not None and not df_c2_motivos.empty:
+        w_left = avail_w * 0.65 - 4
+        w_right = avail_w * 0.35 - 4
+        c1_widths = [w_left * r for r in [0.11, 0.07, 0.08, 0.11, 0.09, 0.07, 0.10, 0.10, 0.09, 0.10, 0.08]]
+        c2_widths = [w_right * r for r in [0.62, 0.18, 0.20]]
+        t1 = _build_grid_table(df_c1_centros, col_widths=c1_widths, font_sz=6.4)
+        t2 = _build_grid_table(df_c2_motivos, col_widths=c2_widths, font_sz=6.4)
+        wrap_12 = Table(
+            [[Paragraph("1. CONSOLIDADO POR CENTRO Y ESTAMENTO", st_sec), Paragraph("2. DESGLOSE DE FALTOS POR MOTIVO (INCLUYE FSM)", st_sec)], [t1, t2]],
+            colWidths=[avail_w * 0.65, avail_w * 0.35],
+        )
+        wrap_12.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 4), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
+        elems.append(wrap_12)
+        elems.append(Spacer(1, 4))
+
+    if df_c3_turnos is not None and not df_c3_turnos.empty:
+        elems.append(Paragraph("3. DISTRIBUCIÓN DE EFECTIVO PROGRAMADO POR TURNO DE SERVICIO Y CENTRO", st_sec))
+        t3_ratios = [0.22, 0.07, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.065, 0.065, 0.06]
+        s_r = sum(t3_ratios)
+        t3_widths = [avail_w * (x / s_r) for x in t3_ratios]
+        elems.append(_build_grid_table(df_c3_turnos, col_widths=t3_widths, font_sz=6.4))
+        elems.append(Spacer(1, 4))
+
+    elems.append(Paragraph("4. DETALLE DE UNIDADES FALTAS (DATOS PRINCIPALES — INCLUYE FSM: FALTO SIN MOTIVO)", st_sec))
+    if df_c4_faltos is not None and not df_c4_faltos.empty:
+        f4_ratios = [0.08, 0.08, 0.11, 0.18, 0.10, 0.12, 0.15, 0.16]
+        f4_widths = [avail_w * x for x in f4_ratios]
+        elems.append(_build_grid_table(df_c4_faltos, col_widths=f4_widths, font_sz=6.4))
+    else:
+        elems.append(Paragraph("Sin unidades con estatus FALTO en el corte y filtro seleccionados.", st_sub))
+
+    elems.append(Spacer(1, 5))
+    elems.append(Paragraph(f"<b>Emitido por:</b> {_pdf_cell_str(usuario_emite)} &nbsp;|&nbsp; <b>Generado:</b> {_pdf_cell_str(timestamp_str)} &nbsp;|&nbsp; <i>Resumen numérico + detalle exclusivo de faltos (omite listado completo de presentes).</i>", st_sub))
+    doc.build(elems)
+    buf.seek(0)
+    return buf.getvalue()
+
+
+def generar_pdf_dashboard_ejecutivo(usuario_emite, timestamp_str, filtro_txt, kpis_dash, df_dist_p, df_op_p, df_jub_p, df_rango_p):
+    """Genera el PDF ejecutivo del Dashboard de Efectivo Total en formato horizontal."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+
+    buf = BytesIO()
+    page_w, _ = landscape(letter)
+    margin_x = 18
+    margin_y = 16
+    avail_w = page_w - 2 * margin_x
+
+    doc = SimpleDocTemplate(buf, pagesize=landscape(letter), leftMargin=margin_x, rightMargin=margin_x, topMargin=margin_y, bottomMargin=margin_y)
+    styles = getSampleStyleSheet()
+    st_title = ParagraphStyle("TitleDash", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=11, leading=13, textColor=colors.HexColor("#0E284A"), spaceAfter=2)
+    st_sub = ParagraphStyle("SubDash", parent=styles["Normal"], fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=colors.HexColor("#334155"), spaceAfter=5)
+    st_sec = ParagraphStyle("SecDash", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=8.5, leading=10.5, textColor=colors.HexColor("#0E284A"), spaceBefore=3, spaceAfter=2)
+    st_cell = ParagraphStyle("CellDash", parent=styles["Normal"], fontName="Helvetica", fontSize=6.6, leading=8.0, textColor=colors.HexColor("#111827"))
+    st_hdr = ParagraphStyle("HdrDash", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=6.6, leading=8.0, textColor=colors.white)
+
+    elems = [
+        Paragraph("MINISTERIO DE SEGURIDAD PÚBLICA · CENTRO DE OPERACIÓN NACIONAL (CON-C5) — DASHBOARD DE EFECTIVO TOTAL", st_title),
+        Paragraph(
+            f"<b>Filtro:</b> {_pdf_cell_str(filtro_txt)} &nbsp;|&nbsp; "
+            f"<b>Efectivo Activo:</b> {kpis_dash.get('activo', '0')} &nbsp;|&nbsp; "
+            f"<b>Operativo:</b> {kpis_dash.get('operativo', '0')} &nbsp;|&nbsp; "
+            f"<b>No Op. / Órdenes:</b> {kpis_dash.get('no_op_ord', '0')} &nbsp;|&nbsp; "
+            f"<b>Uniformados:</b> {kpis_dash.get('uniformados', '0')} &nbsp;|&nbsp; "
+            f"<b>Civil:</b> {kpis_dash.get('civil', '0')} &nbsp;|&nbsp; "
+            f"<b>Vac. Jubilación:</b> {kpis_dash.get('vac_jub', '0')}",
+            st_sub,
+        ),
+    ]
+
+    def _build_dash_tbl(df_src, font_sz=6.5):
+        n_cols = max(1, len(df_src.columns))
+        c_widths = [avail_w / n_cols] * n_cols
+        hdrs = [Paragraph(_pdf_cell_str(c), st_hdr) for c in df_src.columns]
+        rows_data = [hdrs]
+        n_rows = len(df_src)
+        for r_idx, (_, r_vals) in enumerate(df_src.iterrows()):
+            is_total = (r_idx == n_rows - 1) and ("TOTAL" in _pdf_cell_str(r_vals.iloc[0]).upper())
+            row_cells = []
+            for c_idx, v in enumerate(r_vals):
+                p_style = ParagraphStyle(f"cd_{r_idx}_{c_idx}", parent=st_cell, fontSize=font_sz, leading=font_sz + 1.4, fontName="Helvetica-Bold" if is_total else "Helvetica")
+                row_cells.append(Paragraph(_pdf_cell_str(v), p_style))
+            rows_data.append(row_cells)
+        tbl = Table(rows_data, colWidths=c_widths, repeatRows=1)
+        cmds = [
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0E284A")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#94A3B8")),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING", (0, 0), (-1, -1), 2),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ("LEFTPADDING", (0, 0), (-1, -1), 3),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+        ]
+        if n_rows > 0 and "TOTAL" in _pdf_cell_str(df_src.iloc[-1, 0]).upper():
+            cmds.append(("BACKGROUND", (0, n_rows), (-1, n_rows), colors.HexColor("#DBEAFE")))
+        tbl.setStyle(TableStyle(cmds))
+        return tbl
+
+    for sec_lbl, df_item in [
+        ("1. DISTRIBUCIÓN POR CENTROS Y ESTAMENTOS", df_dist_p),
+        ("2. PARTE DE OPERATIVIDAD POR CENTRO", df_op_p),
+        ("3. VACACIONES POR JUBILACIÓN (SOLO ÍTEM: VACACION POR JUBILACION)", df_jub_p),
+        ("4. TOTAL DE UNIDADES POR RANGO Y CENTROS", df_rango_p),
+    ]:
+        if df_item is not None and not df_item.empty:
+            elems.append(Paragraph(sec_lbl, st_sec))
+            elems.append(_build_dash_tbl(df_item))
+            elems.append(Spacer(1, 4))
+
+    elems.append(Paragraph(f"<b>Emitido por:</b> {_pdf_cell_str(usuario_emite)} &nbsp;|&nbsp; <b>Corte:</b> {_pdf_cell_str(timestamp_str)}", st_sub))
+    doc.build(elems)
+    buf.seek(0)
+    return buf.getvalue()
+
+
 def enviar_mensaje_chat(usuario, prioridad, mensaje, timestamp_str):
-    """Guarda un mensaje nuevo en Chat_Institucional visible para todos los usuarios logueados."""
     texto_limpio = str(mensaje).strip()
     if not texto_limpio:
         return
@@ -1292,7 +1372,7 @@ def leer_pestana_df(nombre_pestana, columnas_esperadas):
                 if d_rest != "":
                     df.loc[idx_r, "DIAS_RESTANTES"] = d_rest
                 df.loc[idx_r, "ALERTA_REINTEGRO"] = d_alerta
-                
+
         return df
     except Exception as e:
         st.error(f"❌ Error al leer la pestaña `{nombre_pestana}`: {e}")
@@ -1432,7 +1512,6 @@ def calcular_hijos_fila(m_val, f_val):
     return m_num + f_num
 
 def calcular_metricas_novedad_fila(f_ini_raw, f_fin_raw, estado_raw, hoy):
-    """Calcula días totales, días restantes y alerta exacta a partir de FECHA_INICIO y FECHA_FIN."""
     f_ini = parsear_fecha_simple(f_ini_raw)
     f_fin = parsear_fecha_simple(f_fin_raw)
 
@@ -1461,10 +1540,6 @@ def calcular_alerta_reintegro(fecha_inicio, fecha_fin, estado_tramite, hoy):
     return f"DÍAS RESTANTES: {dias_restantes} · DEBE REINCORPORARSE EL {reintegro_str}"
 
 def buscar_novedad_activa_unidad(df_nov, cedula, posic, fecha_eval):
-    """
-    Cruza en tiempo real una unidad contra Permiso,incapacidad,licencia para saber
-    si tiene un permiso, incapacidad, licencia o vacaciones VIGENTE/PRORROGADO en `fecha_eval`.
-    """
     if df_nov.empty:
         return None
     ced_u = limpiar_valor(cedula)
@@ -1506,11 +1581,6 @@ def buscar_novedad_activa_unidad(df_nov, cedula, posic, fecha_eval):
     return None
 
 def aplicar_cruce_novedades_parte_dia(df_dia, df_nov, fecha_eval_str):
-    """
-    Cruza en tiempo real los registros de un día del Parte Diario contra
-    Permiso,incapacidad,licencia para la fecha consultada (`YYYY-MM-DD`).
-    Devuelve (df_actualizado, filas_modificadas_lista_tuplas).
-    """
     if df_dia is None or df_dia.empty:
         return df_dia, []
 
@@ -1612,6 +1682,7 @@ def pantalla_login():
                 else:
                     st.error("❌ Usuario o contraseña incorrectos")
 
+
 # --- 4. APLICACIÓN PRINCIPAL ---
 if not st.session_state.autenticado:
     pantalla_login()
@@ -1624,7 +1695,6 @@ else:
         unsafe_allow_html=True,
     )
 
-    # Listas maestras
     lista_rangos = [
         "SELECCIONAR", "COMISIONADO", "SUBCOMISIONADO", "MAYOR", "CAPITÁN",
         "TENIENTE", "SUBTENIENTE", "SARGENTO 1º", "SARGENTO 2º", "CABO 1º",
@@ -1647,7 +1717,7 @@ else:
     lista_motivos_falta = [
         "N/A", "PERMISO", "INCAPACITADO", "LICENCIA", "COMISIÓN",
         "ATENCIÓN MÉDICA", "HOSPITALIZADO", "VAC. NORMALES",
-        "VAC. PENDIENTES", "VAC. X PRESCRI. MÉDICA",
+        "VAC. PENDIENTES", "VAC. X PRESCRI. MÉDICA", "FSM",
     ]
     lista_subtipos_vacaciones = [
         "VAC. NORMALES",
@@ -1683,7 +1753,6 @@ else:
     if es_admin:
         modulos_menu.append("🛠️ Módulo de Operación")
 
-    # --- BARRA LATERAL (SIDEBAR) ---
     with st.sidebar:
         st.write(
             f"👤 Usuario: **{st.session_state.get('usuario_actual', 'Admin')}** (`{rol_actual}`)"
@@ -1727,7 +1796,6 @@ else:
     hora_actual_pa = ahora_pa.strftime("%H:%M")
     timestamp_actual = ahora_pa.strftime("%Y-%m-%d %H:%M:%S")
 
-    # --- CINTA AUTOMÁTICA DE AVISO URGENTE DEL DÍA (VISIBLE PARA TODOS LOS CONECTADOS) ---
     if modulo_activo != "💬 Chat Institucional":
         df_chat_aviso = leer_chat_df()
         if not df_chat_aviso.empty:
@@ -1744,7 +1812,7 @@ else:
                 )
 
     # ==========================================
-    # MÓDULO 0: DASHBOARD EJECUTIVO DINÁMICO (PRIMERA VISTA ARRIBA)
+    # MÓDULO 0: DASHBOARD EJECUTIVO DINÁMICO (CON DESCARGA PDF EFECTIVO TOTAL)
     # ==========================================
     if modulo_activo == "📈 Dashboard Ejecutivo":
         col_dt1, col_dt2 = st.columns([5, 1])
@@ -1918,7 +1986,37 @@ else:
 
         st.dataframe(df_rango, use_container_width=True, hide_index=True)
 
+        pdf_dash_bytes = generar_pdf_dashboard_ejecutivo(
+            usuario_emite=st.session_state.get("usuario_actual", "ADMINISTRADOR"),
+            timestamp_str=timestamp_actual,
+            filtro_txt=(
+                f"Centros: {', '.join(centros_sel_dash) if centros_sel_dash else 'TODOS'} | "
+                f"Estamentos: {', '.join(estamentos_sel_dash) if estamentos_sel_dash else 'TODOS'}"
+            ),
+            kpis_dash={
+                "activo": f"{total_activo:,}",
+                "operativo": f"{operativo_total:,}",
+                "no_op_ord": f"{no_op_ordenes:,}",
+                "uniformados": f"{uniformados:,}",
+                "civil": f"{personal_civil:,}",
+                "vac_jub": f"{total_vac_jubilacion:,}",
+            },
+            df_dist_p=df_dist,
+            df_op_p=df_op,
+            df_jub_p=df_jub_tabla,
+            df_rango_p=df_rango,
+        )
+        st.download_button(
+            label="🖨️ Descargar PDF Dashboard (Efectivo Total)",
+            data=pdf_dash_bytes,
+            file_name=f"Dashboard_Efectivo_Total_CON_{hoy_pa.strftime('%Y-%m-%d')}.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+            key="dl_pdf_dash_exec",
+        )
+
         st.markdown("</div>", unsafe_allow_html=True)
+
 
     # ==========================================
     # MÓDULO 1: NUEVO REGISTRO INDIVIDUAL
@@ -2255,7 +2353,7 @@ else:
         st.markdown("</div>", unsafe_allow_html=True)
 
     # ==========================================
-    # MÓDULO 3: PERMISOS, INCAPACIDADES, LICENCIAS Y VACACIONES (AUTOMATIZADO CON ALERTAS)
+    # MÓDULO 3: PERMISOS, INCAPACIDADES, LICENCIAS Y VACACIONES
     # ==========================================
     elif modulo_activo == "🩺 Permisos, Incapacidades, Licencias y Vacaciones":
         st.markdown(
@@ -2532,8 +2630,9 @@ else:
 
         st.markdown("</div>", unsafe_allow_html=True)
 
+
     # ==========================================
-    # MÓDULO 4: PARTE DIARIO DE PERSONAL (MOTOR HÍBRIDO DE GUARDIA Y RELEVO)
+    # MÓDULO 4: PARTE DIARIO DE PERSONAL (MOTOR HÍBRIDO + PDF EJECUTIVO NUMÉRICO Y FALTOS)
     # ==========================================
     elif modulo_activo == "📋 Parte Diario de Personal":
         col_pt1, col_pt2 = st.columns([5, 1])
@@ -2661,11 +2760,6 @@ else:
                             [df_guardia, df_activos_maestro.loc[apoyo_indices]],
                             ignore_index=False,
                         )
-                    if apoyo_indices:
-                        df_guardia = pd.concat(
-                            [df_guardia, df_activos_maestro.loc[apoyo_indices]],
-                            ignore_index=False,
-                        )
                 if df_guardia.empty:
                     st.info(
                         f"No se encontraron unidades activas en **{pd_centro}** para el grupo **{pd_grupo}**. "
@@ -2733,7 +2827,7 @@ else:
                                 required=True,
                             ),
                             "MOTIVO_FALTA": st.column_config.SelectboxColumn(
-                                "Motivo Falta",
+                                "Motivo Falto",
                                 options=lista_motivos_falta,
                                 required=True,
                             ),
@@ -2787,7 +2881,7 @@ else:
 
                                     for _, r_u in df_confirmados.iterrows():
                                         asist_u = limpiar_valor(r_u["ASISTENCIA_TURNO"]) or "PRESENTE"
-                                        motivo_u = limpiar_valor(r_u["MOTIVO_FALTA"]) or ("N/A" if asist_u == "PRESENTE" else "PERMISO")
+                                        motivo_u = limpiar_valor(r_u["MOTIVO_FALTA"]) or ("N/A" if asist_u == "PRESENTE" else "FSM")
                                         cruce_u = limpiar_valor(r_u["TIPO_NOVEDAD_CRUCE"])
                                         doc_u = limpiar_valor(r_u["DOCUMENTO_RESPALDO"])
                                         obs_u = limpiar_valor(r_u["OBSERVACION"])
@@ -2873,7 +2967,6 @@ else:
 
                 df_dia = df_pd_hist[df_pd_hist["FECHA_PARTE"] == fecha_vista].copy()
 
-                # Cruce dinámico en vivo con Permiso,incapacidad,licencia para la fecha filtrada
                 df_nov_tablero = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
                 df_dia, pendientes_sync_hoja = aplicar_cruce_novedades_parte_dia(
                     df_dia, df_nov_tablero, fecha_vista
@@ -2955,15 +3048,19 @@ else:
                     "% COBERTURA": f"{cob_d:.1f}%",
                     "ESTATUS REPORTE": f"{centros_rep} / 8",
                 })
+                df_c1_pdf = pd.DataFrame(resumen_centros)
 
                 df_faltos_dia = df_dia[df_dia["_ASIST_UP"] == "FALTO"]
                 motivos_eval = [m for m in lista_motivos_falta if m != "N/A"]
+                if "FSM" not in [m.upper() for m in motivos_eval]:
+                    motivos_eval.append("FSM")
                 rows_motivos = []
                 for mot in motivos_eval:
-                    cnt_m = int((df_faltos_dia["_MOTIVO_UP"] == mot).sum())
+                    cnt_m = int((df_faltos_dia["_MOTIVO_UP"] == mot.upper()).sum())
                     pct_m = (cnt_m / falt_d * 100.0) if falt_d > 0 else 0.0
+                    lbl_mot = "FSM (FALTO SIN MOTIVO)" if mot.upper() == "FSM" else mot
                     rows_motivos.append({
-                        "MOTIVO DE AUSENCIA": mot,
+                        "MOTIVO DE AUSENCIA": lbl_mot,
                         "CANTIDAD": cnt_m,
                         "% FALTOS": f"{pct_m:.1f}%",
                     })
@@ -2973,6 +3070,7 @@ else:
                     "CANTIDAD": tot_mot_cnt,
                     "% FALTOS": "100.0%" if tot_mot_cnt > 0 else "0.0%",
                 })
+                df_c2_pdf = pd.DataFrame(rows_motivos)
 
                 col_pd_izq, col_pd_der = st.columns([1.85, 1])
                 with col_pd_izq:
@@ -2980,14 +3078,14 @@ else:
                         "<h3 style='color: #00ffff;'>📋 1. Consolidado del Parte Diario por Centro, Estamento y Cobertura</h3>",
                         unsafe_allow_html=True,
                     )
-                    st.dataframe(pd.DataFrame(resumen_centros), use_container_width=True, hide_index=True)
+                    st.dataframe(df_c1_pdf, use_container_width=True, hide_index=True)
 
                 with col_pd_der:
                     st.markdown(
                         "<h3 style='color: #00ffff;'>🚨 2. Desglose de Faltos por Motivo</h3>",
                         unsafe_allow_html=True,
                     )
-                    st.dataframe(pd.DataFrame(rows_motivos), use_container_width=True, hide_index=True)
+                    st.dataframe(df_c2_pdf, use_container_width=True, hide_index=True)
 
                 st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
 
@@ -3017,14 +3115,60 @@ else:
                 tot_turno["FALTOS"] = falt_t_tot
                 tot_turno["% COBERTURA"] = f"{(pres_t_tot / prog_t_tot * 100.0):.1f}%" if prog_t_tot > 0 else "0.0%"
                 rows_turnos.append(tot_turno)
+                df_c3_pdf = pd.DataFrame(rows_turnos)
 
                 st.markdown(
                     "<h3 style='color: #00ffff;'>🕒 3. Distribución de Efectivo Programado por Turno de Servicio y Centro</h3>",
                     unsafe_allow_html=True,
                 )
-                st.dataframe(pd.DataFrame(rows_turnos), use_container_width=True, hide_index=True)
+                st.dataframe(df_c3_pdf, use_container_width=True, hide_index=True)
 
                 st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
+
+                df_faltos_pdf_src = df_faltos_dia.copy()
+                if centro_vista != "TODOS":
+                    df_faltos_pdf_src = df_faltos_pdf_src[df_faltos_pdf_src["_CENTRO_UP"] == centro_vista]
+
+                rows_faltos_pdf = []
+                for _, rf in df_faltos_pdf_src.iterrows():
+                    mot_f_txt = str(rf.get("MOTIVO_FALTA", "")).strip()
+                    if mot_f_txt.upper() == "FSM":
+                        mot_f_txt = "FSM (FALTO SIN MOTIVO)"
+                    nov_cruce_txt = str(rf.get("TIPO_NOVEDAD_CRUCE", "")).strip()
+                    doc_resp_txt = str(rf.get("DOCUMENTO_RESPALDO", "")).strip()
+                    respaldo_comb = (
+                        " · ".join([x for x in (nov_cruce_txt, f"DOC: {doc_resp_txt}" if doc_resp_txt else "") if x])
+                        or "SIN RESPALDO"
+                    )
+                    rows_faltos_pdf.append({
+                        "CENTRO": str(rf.get("CENTRO", "")).strip(),
+                        "GRUPO": str(rf.get("GRUPO_GUARDIA", "")).strip(),
+                        "RANGO": str(rf.get("RANGO", "")).strip(),
+                        "NOMBRE Y APELLIDO": f"{str(rf.get('NOMBRE', '')).strip()} {str(rf.get('APELLIDO', '')).strip()}".strip(),
+                        "CÉDULA": str(rf.get("CEDULA", "")).strip(),
+                        "DEPARTAMENTO": str(rf.get("DEPARTAMENTO", "")).strip(),
+                        "MOTIVO FALTO": mot_f_txt,
+                        "NOVEDAD / DOCUMENTO RESPALDO": respaldo_comb,
+                    })
+                df_c4_faltos_pdf = pd.DataFrame(rows_faltos_pdf)
+
+                pdf_parte_bytes = generar_pdf_parte_diario_ejecutivo(
+                    fecha_corte=fecha_vista,
+                    filtro_txt=f"Centro: {centro_vista}",
+                    usuario_emite=st.session_state.get("usuario_actual", "ADMINISTRADOR"),
+                    timestamp_str=timestamp_actual,
+                    kpis_dict={
+                        "programado": tot_d,
+                        "presentes": pres_d,
+                        "faltos": falt_d,
+                        "cobertura": f"{cob_d:.1f}%",
+                        "centros_rep": f"{centros_rep} / 8",
+                    },
+                    df_c1_centros=df_c1_pdf,
+                    df_c2_motivos=df_c2_pdf,
+                    df_c3_turnos=df_c3_pdf,
+                    df_c4_faltos=df_c4_faltos_pdf,
+                )
 
                 df_det = df_dia.copy()
                 if centro_vista != "TODOS":
@@ -3039,8 +3183,16 @@ else:
                     df_det = df_det[mask_pd]
 
                 cols_mostrar_pd = [c for c in COLUMNAS_PARTE_DIARIO if c in df_det.columns]
-                c_inf_pd, c_dl_pd = st.columns([4, 1])
+                c_inf_pd, c_pdf_pd, c_dl_pd = st.columns([2.8, 1.1, 1.1])
                 c_inf_pd.markdown(f"**Detalle nominal del día `{fecha_vista}`:** `{len(df_det)}` registros")
+                c_pdf_pd.download_button(
+                    label="🖨️ PDF Parte (Numérico + Faltos)",
+                    data=pdf_parte_bytes,
+                    file_name=f"Parte_Ejecutivo_CON_{fecha_vista}.pdf",
+                    mime="application/pdf",
+                    use_container_width=True,
+                    key="dl_pdf_parte_dia",
+                )
                 c_dl_pd.download_button(
                     label="📥 Descargar Excel",
                     data=convertir_df_a_excel(df_det[cols_mostrar_pd], f"Parte_{fecha_vista}"),
@@ -3074,7 +3226,7 @@ else:
                         )
                         mot_act = str(reg_pd["MOTIVO_FALTA"]).upper()
                         aj_motivo = a2.selectbox(
-                            "MOTIVO_FALTA",
+                            "MOTIVO_FALTO",
                             lista_motivos_falta,
                             index=lista_motivos_falta.index(mot_act) if mot_act in lista_motivos_falta else 0,
                         )
@@ -3097,6 +3249,7 @@ else:
                                 st.error(f"❌ Error al actualizar: {e_aj}")
 
             st.markdown("</div>", unsafe_allow_html=True)
+
 
     # ==========================================
     # MÓDULO 5: CONSULTA Y EDICIÓN DE BASES DE DATOS
@@ -3666,7 +3819,7 @@ else:
             st.markdown("</div>", unsafe_allow_html=True)
 
     # ==========================================
-    # MÓDULO 5B: SANCIONES, ARRESTOS Y EXPEDIENTE DOCUMENTAL + MINI-DASHBOARD
+    # MÓDULO 5B: SANCIONES, ARRESTOS Y EXPEDIENTE DOCUMENTAL
     # ==========================================
     elif modulo_activo == "⚖️ Sanciones y Expediente":
         col_sn1, col_sn2 = st.columns([5, 1])
@@ -4016,7 +4169,7 @@ else:
             st.markdown("</div>", unsafe_allow_html=True)
 
     # ==========================================
-    # MÓDULO 5C: HOJA MECANIZADA INTEGRAL DE PERSONAL (60 CAMPOS + HISTORIALES)
+    # MÓDULO 5C: HOJA MECANIZADA INTEGRAL DE PERSONAL
     # ==========================================
     elif modulo_activo == "🪪 Hoja Mecanizada":
         col_hm1, col_hm2 = st.columns([5, 1])
@@ -4148,7 +4301,7 @@ else:
         st.markdown("</div>", unsafe_allow_html=True)
 
     # ==========================================
-    # MÓDULO 6: CHAT INSTITUCIONAL EN VIVO (CONECTADO A GOOGLE SHEETS)
+    # MÓDULO 6: CHAT INSTITUCIONAL EN VIVO
     # ==========================================
     elif modulo_activo == "💬 Chat Institucional":
         col_ch1, col_ch2 = st.columns([5, 1])
