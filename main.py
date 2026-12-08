@@ -2946,8 +2946,8 @@ else:
                             try:
                                 usuario_reg = limpiar_valor(st.session_state.get("usuario_actual", "ADMINISTRADOR"))
                                 grupo_etiqueta = (
-                                    f"GRUPO {pd_grupo}" if pd_grupo != "TODOS" and not str(pd_grupo).startswith("GRUPO")
-                                    else str(pd_grupo)
+                                    "" if pd_grupo == "TODOS"
+                                    else str(pd_grupo).replace("GRUPO ", "").strip()
                                 )
                                 filas_batch = []
                                 sec_counter = 1
