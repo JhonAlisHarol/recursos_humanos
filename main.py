@@ -2661,7 +2661,6 @@ else:
                             [df_guardia, df_activos_maestro.loc[apoyo_indices]],
                             ignore_index=False,
                         )
-
                 if df_guardia.empty:
                     st.info(
                         f"No se encontraron unidades activas en **{pd_centro}** para el grupo **{pd_grupo}**. "
