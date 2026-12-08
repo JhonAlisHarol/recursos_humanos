@@ -268,10 +268,10 @@ COLUMNAS_NOVEDADES = [
 
 COLUMNAS_PARTE_DIARIO = [
     "ID_REGISTRO", "FECHA_PARTE", "HORA_REGISTRO", "USUARIO_REGISTRO",
-    "CENTRO", "TURNO", "GRUPO_GUARDIA", "DEPARTAMENTO", "RANGO", "POSIC",
-    "NOMBRE", "APELLIDO", "CEDULA", "ESTAMENTO", "ORIGEN_BASE",
-    "ASISTENCIA_TURNO", "MOTIVO_FALTA", "TIPO_NOVEDAD_CRUCE",
-    "DOCUMENTO_RESPALDO", "OBSERVACION",
+    "CENTRO", "TURNO", "GRUPO_GUARDIA", "REGIMEN_TURNO", "DEPARTAMENTO",
+    "RANGO", "POSIC", "NOMBRE", "APELLIDO", "CEDULA", "ESTAMENTO",
+    "ORIGEN_BASE", "ASISTENCIA_TURNO", "MOTIVO_FALTA",
+    "TIPO_NOVEDAD_CRUCE", "DOCUMENTO_RESPALDO", "OBSERVACION",
 ]
 
 COLUMNAS_CHAT = ["TIMESTAMP", "USUARIO", "PRIORIDAD", "MENSAJE"]
@@ -636,13 +636,13 @@ def guardar_lote_parte_diario(filas_nuevas):
     ultima_fila_ocupada = 20
     for r_idx in range(20, len(valores)):
         fila_v = valores[r_idx]
-        if any(str(c).strip() != "" for c in fila_v[:20]):
+        if any(str(c).strip() != "" for c in fila_v[:21]):
             ultima_fila_ocupada = r_idx + 1
             f_part = str(fila_v[1]).strip() if len(fila_v) > 1 else ""
             cen_p = str(fila_v[4]).strip().upper() if len(fila_v) > 4 else ""
             tur_p = str(fila_v[5]).strip().upper() if len(fila_v) > 5 else ""
-            pos_p = str(fila_v[9]).strip().upper() if len(fila_v) > 9 else ""
-            ced_p = str(fila_v[12]).strip().upper() if len(fila_v) > 12 else ""
+            pos_p = str(fila_v[10]).strip().upper() if len(fila_v) > 10 else ""
+            ced_p = str(fila_v[13]).strip().upper() if len(fila_v) > 13 else ""
             claves_existentes.add((f_part, cen_p, tur_p, ced_p or pos_p))
 
     filas_a_insertar = []
@@ -652,7 +652,7 @@ def guardar_lote_parte_diario(filas_nuevas):
             str(f_n[1]).strip(),
             str(f_n[4]).strip().upper(),
             str(f_n[5]).strip().upper(),
-            (str(f_n[12]).strip().upper() or str(f_n[9]).strip().upper()),
+            (str(f_n[13]).strip().upper() or str(f_n[10]).strip().upper()),
         )
         if clave in claves_existentes:
             omitidas += 1
@@ -666,7 +666,7 @@ def guardar_lote_parte_diario(filas_nuevas):
         if fila_fin > ws.row_count:
             ws.add_rows(fila_fin - ws.row_count + 200)
         ws.update(
-            range_name=f"A{fila_inicio}:T{fila_fin}",
+            range_name=f"A{fila_inicio}:U{fila_fin}",
             values=filas_a_insertar,
             value_input_option="USER_ENTERED",
         )
@@ -675,9 +675,9 @@ def guardar_lote_parte_diario(filas_nuevas):
     leer_parte_diario_df.clear()
     return len(filas_a_insertar), omitidas
 
-def actualizar_fila_parte_diario(row_sheet, fila_20):
+def actualizar_fila_parte_diario(row_sheet, fila_21):
     ws = obtener_o_crear_worksheet(PESTANA_PARTE_DIARIO, COLUMNAS_PARTE_DIARIO)
-    ws.update(range_name=f"A{row_sheet}:T{row_sheet}", values=[fila_20], value_input_option="USER_ENTERED")
+    ws.update(range_name=f"A{row_sheet}:U{row_sheet}", values=[fila_21], value_input_option="USER_ENTERED")
     leer_parte_diario_df.clear()
 
 @st.cache_data(ttl=10)
@@ -2871,6 +2871,7 @@ else:
                             "APELLIDO": limpiar_valor(u_row.get("APELLIDO", "")),
                             "CEDULA": limpiar_valor(u_row.get("CEDULA", "")),
                             "ESTAMENTO": limpiar_valor(u_row.get("ESTAMENTO", "")),
+                            "REGIMEN_TURNO": limpiar_valor(u_row.get("TURNO", "")) or (pd_regimen if pd_regimen != "TODOS" else ""),
                             "DEPARTAMENTO": limpiar_valor(u_row.get("DEPARTAMENTO", "")),
                             "ORIGEN_BASE": u_row.get("_ORIGEN", PESTANA_PERSONAL),
                             "ASISTENCIA_TURNO": asist_def,
@@ -2995,6 +2996,10 @@ else:
                                         obs_final = f"{etiqueta_dia} | {obs_u}" if obs_u else etiqueta_dia
                                         id_reg = f"PD-{fecha_dia.strftime('%Y%m%d')}-{pd_centro}-{sec_counter:03d}"
                                         sec_counter += 1
+                                        regimen_u = (
+                                            limpiar_valor(r_u.get("REGIMEN_TURNO", ""))
+                                            or (pd_regimen if pd_regimen != "TODOS" else "")
+                                        )
 
                                         filas_batch.append([
                                             id_reg,
@@ -3004,6 +3009,7 @@ else:
                                             pd_centro,
                                             pd_turno,
                                             grupo_etiqueta,
+                                            regimen_u,
                                             limpiar_valor(r_u["DEPARTAMENTO"]),
                                             limpiar_valor(r_u["RANGO"]),
                                             limpiar_valor(r_u["POSIC"]),
@@ -3318,14 +3324,14 @@ else:
 
                         if st.form_submit_button("💾 Actualizar Registro del Día", use_container_width=True):
                             try:
-                                fila_act_20 = [str(reg_pd[c]) for c in COLUMNAS_PARTE_DIARIO]
-                                fila_act_20[2] = hora_actual_pa
-                                fila_act_20[3] = limpiar_valor(st.session_state.get("usuario_actual", "ADMINISTRADOR"))
-                                fila_act_20[15] = aj_asist
-                                fila_act_20[16] = "N/A" if aj_asist == "PRESENTE" else aj_motivo
-                                fila_act_20[18] = limpiar_valor(aj_doc)
-                                fila_act_20[19] = limpiar_valor(aj_obs)
-                                actualizar_fila_parte_diario(int(reg_pd["_ROW_SHEET"]), fila_act_20)
+                                fila_act_21 = [str(reg_pd[c]) for c in COLUMNAS_PARTE_DIARIO]
+                                fila_act_21[2] = hora_actual_pa
+                                fila_act_21[3] = limpiar_valor(st.session_state.get("usuario_actual", "ADMINISTRADOR"))
+                                fila_act_21[16] = aj_asist
+                                fila_act_21[17] = "N/A" if aj_asist == "PRESENTE" else aj_motivo
+                                fila_act_21[19] = limpiar_valor(aj_doc)
+                                fila_act_21[20] = limpiar_valor(aj_obs)
+                                actualizar_fila_parte_diario(int(reg_pd["_ROW_SHEET"]), fila_act_21)
                                 st.success("✔️ Registro del Parte Diario actualizado.")
                                 st.rerun()
                             except Exception as e_aj:
