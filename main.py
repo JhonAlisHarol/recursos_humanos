@@ -2628,12 +2628,17 @@ else:
                 key="pd_grp_saliente",
             )
 
-            if df_activos_maestro.empty:
+           if df_activos_maestro.empty:
                 st.warning("⚠️ No hay registros activos cargados en `Plan_de_Recojo` ni `Unidades_Agregadas`.")
             else:
                 df_guardia = df_activos_maestro[df_activos_maestro["_CENTRO_NORM"] == pd_centro].copy()
                 if pd_grupo != "TODOS":
                     df_guardia = df_guardia[df_guardia["_GRUPO_NORM"] == pd_grupo]
+                if pd_regimen != "TODOS":
+                    if "_REGIMEN_NORM" in df_guardia.columns:
+                        df_guardia = df_guardia[df_guardia["_REGIMEN_NORM"] == pd_regimen]
+                    elif "TURNO" in df_guardia.columns:
+                        df_guardia = df_guardia[df_guardia["TURNO"].apply(limpiar_valor) == limpiar_valor(pd_regimen)]
 
                 df_apoyo_pool = df_activos_maestro[
                     (df_activos_maestro["_CENTRO_NORM"] == pd_centro)
@@ -2646,7 +2651,8 @@ else:
                         format_func=lambda i: (
                             f"{df_activos_maestro.loc[i, 'RANGO']} {df_activos_maestro.loc[i, 'NOMBRE']} "
                             f"{df_activos_maestro.loc[i, 'APELLIDO']} (POSIC: {df_activos_maestro.loc[i, 'POSIC']} · "
-                            f"GRUPO: {df_activos_maestro.loc[i, 'GRUPO']})"
+                            f"GRUPO: {df_activos_maestro.loc[i, 'GRUPO']} · "
+                            f"TURNO: {df_activos_maestro.loc[i, 'TURNO']})"
                         ),
                         key="pd_apoyo_extra",
                     )
