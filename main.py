@@ -2565,6 +2565,7 @@ else:
         if not df_activos_maestro.empty:
             df_activos_maestro["_CENTRO_NORM"] = df_activos_maestro["ASIGNADO_CENTRO"].apply(normalizar_centro_parte)
             df_activos_maestro["_GRUPO_NORM"] = df_activos_maestro["GRUPO"].apply(limpiar_valor)
+            df_activos_maestro["_REGIMEN_NORM"] = df_activos_maestro["TURNO"].apply(limpiar_valor)
 
         df_novedades_cruce = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
 
@@ -2575,7 +2576,7 @@ else:
                 unsafe_allow_html=True,
             )
 
-            p1, p2, p3, p4 = st.columns(4)
+            p1, p2, p3, p4, p5 = st.columns([1.0, 1.3, 0.95, 1.05, 1.3])
             pd_centro = p1.selectbox("Centro Operativo *", lista_centros_8, key="pd_centro_sel")
             pd_turno = p2.selectbox("Turno de Servicio *", lista_turnos_parte, key="pd_turno_sel")
 
@@ -2586,7 +2587,17 @@ else:
                 grupos_disponibles = ["TODOS"] + grps
 
             pd_grupo = p3.selectbox("Grupo de Turno *", grupos_disponibles, key="pd_grupo_sel")
-            pd_fase_relevo = p4.selectbox(
+
+            regimenes_disponibles = ["TODOS"]
+            if not df_activos_maestro.empty:
+                sub_grp = df_activos_maestro[df_activos_maestro["_CENTRO_NORM"] == pd_centro]
+                if pd_grupo != "TODOS":
+                    sub_grp = sub_grp[sub_grp["_GRUPO_NORM"] == pd_grupo]
+                regs = sorted([r for r in sub_grp["_REGIMEN_NORM"].unique() if r != ""])
+                regimenes_disponibles = ["TODOS"] + regs
+
+            pd_regimen = p4.selectbox("Turno (4X4 / 5X2):", regimenes_disponibles, key="pd_regimen_sel")
+            pd_fase_relevo = p5.selectbox(
                 "Fase de Relevo / Turno:",
                 [
                     "ENTRANTE (DÍA 1 DE TURNO)",
