@@ -1123,7 +1123,7 @@ def generar_pdf_parte_diario_ejecutivo(
     df_c3_turnos,
     df_c4_faltos,
 ):
-    """Genera el PDF ejecutivo del Parte Diario en 1 página horizontal (cuadros numéricos + detalle exclusivo de FALTO)."""
+    """Genera el PDF ejecutivo del Parte Diario en 1 página Carta horizontal (11x8.5 in) 100% encuadrado."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import letter, landscape
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -1131,8 +1131,8 @@ def generar_pdf_parte_diario_ejecutivo(
 
     buf = BytesIO()
     page_w, _ = landscape(letter)
-    margin_x = 18
-    margin_y = 16
+    margin_x = 20
+    margin_y = 18
     avail_w = page_w - 2 * margin_x
 
     doc = SimpleDocTemplate(
@@ -1144,14 +1144,56 @@ def generar_pdf_parte_diario_ejecutivo(
         bottomMargin=margin_y,
     )
     styles = getSampleStyleSheet()
-    st_title = ParagraphStyle("TitleParte", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=11, leading=13, textColor=colors.HexColor("#0E284A"), spaceAfter=2)
-    st_sub = ParagraphStyle("SubParte", parent=styles["Normal"], fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=colors.HexColor("#334155"), spaceAfter=5)
-    st_sec = ParagraphStyle("SecParte", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=8.5, leading=10.5, textColor=colors.HexColor("#0E284A"), spaceBefore=3, spaceAfter=2)
-    st_cell = ParagraphStyle("CellParte", parent=styles["Normal"], fontName="Helvetica", fontSize=6.6, leading=8.0, textColor=colors.HexColor("#111827"))
-    st_hdr = ParagraphStyle("HdrParte", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=6.6, leading=8.0, textColor=colors.white)
+    st_title = ParagraphStyle(
+        "TitleParte",
+        parent=styles["Heading2"],
+        fontName="Helvetica-Bold",
+        fontSize=10.5,
+        leading=12.5,
+        textColor=colors.HexColor("#0E284A"),
+        spaceAfter=2,
+    )
+    st_sub = ParagraphStyle(
+        "SubParte",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=7.4,
+        leading=9.2,
+        textColor=colors.HexColor("#334155"),
+        spaceAfter=5,
+    )
+    st_sec = ParagraphStyle(
+        "SecParte",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=8.2,
+        leading=10.0,
+        textColor=colors.HexColor("#0E284A"),
+        spaceBefore=3,
+        spaceAfter=2,
+    )
+    st_cell = ParagraphStyle(
+        "CellParte",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=6.2,
+        leading=7.5,
+        textColor=colors.HexColor("#111827"),
+    )
+    st_hdr = ParagraphStyle(
+        "HdrParte",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=6.0,
+        leading=7.2,
+        textColor=colors.white,
+    )
 
     elems = [
-        Paragraph("MINISTERIO DE SEGURIDAD PÚBLICA · CENTRO DE OPERACIÓN NACIONAL (CON-C5) — PARTE DIARIO EJECUTIVO", st_title),
+        Paragraph(
+            "MINISTERIO DE SEGURIDAD PÚBLICA · CENTRO DE OPERACIÓN NACIONAL (CON-C5) — PARTE DIARIO EJECUTIVO",
+            st_title,
+        ),
         Paragraph(
             f"<b>Fecha Corte:</b> {_pdf_cell_str(fecha_corte)} &nbsp;|&nbsp; "
             f"<b>Filtro:</b> {_pdf_cell_str(filtro_txt)} &nbsp;|&nbsp; "
@@ -1164,7 +1206,14 @@ def generar_pdf_parte_diario_ejecutivo(
         ),
     ]
 
-    def _build_grid_table(df_src, col_widths=None, font_sz=6.6):
+    def _build_grid_table(df_src, total_w, col_ratios=None, font_sz=6.2):
+        n_cols = len(df_src.columns)
+        if col_ratios and len(col_ratios) == n_cols:
+            s_r = sum(col_ratios)
+            col_widths = [total_w * (x / s_r) for x in col_ratios]
+        else:
+            col_widths = [total_w / max(1, n_cols)] * n_cols
+
         hdrs = [Paragraph(_pdf_cell_str(c), st_hdr) for c in df_src.columns]
         rows_data = [hdrs]
         n_rows = len(df_src)
@@ -1172,9 +1221,16 @@ def generar_pdf_parte_diario_ejecutivo(
             is_total = (r_idx == n_rows - 1) and ("TOTAL" in _pdf_cell_str(r_vals.iloc[0]).upper())
             row_cells = []
             for c_idx, v in enumerate(r_vals):
-                p_style = ParagraphStyle(f"cp_{r_idx}_{c_idx}", parent=st_cell, fontSize=font_sz, leading=font_sz + 1.4, fontName="Helvetica-Bold" if is_total else "Helvetica")
+                p_style = ParagraphStyle(
+                    f"cp_{r_idx}_{c_idx}",
+                    parent=st_cell,
+                    fontSize=font_sz,
+                    leading=font_sz + 1.3,
+                    fontName="Helvetica-Bold" if is_total else "Helvetica",
+                )
                 row_cells.append(Paragraph(_pdf_cell_str(v), p_style))
             rows_data.append(row_cells)
+
         tbl = Table(rows_data, colWidths=col_widths, repeatRows=1)
         cmds = [
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0E284A")),
@@ -1183,8 +1239,8 @@ def generar_pdf_parte_diario_ejecutivo(
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("TOPPADDING", (0, 0), (-1, -1), 2),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-            ("LEFTPADDING", (0, 0), (-1, -1), 3),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+            ("LEFTPADDING", (0, 0), (-1, -1), 2.5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 2.5),
             ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
         ]
         if n_rows > 0 and "TOTAL" in _pdf_cell_str(df_src.iloc[-1, 0]).upper():
@@ -1192,39 +1248,66 @@ def generar_pdf_parte_diario_ejecutivo(
         tbl.setStyle(TableStyle(cmds))
         return tbl
 
-    if df_c1_centros is not None and not df_c1_centros.empty and df_c2_motivos is not None and not df_c2_motivos.empty:
-        w_left = avail_w * 0.65 - 4
-        w_right = avail_w * 0.35 - 4
-        c1_widths = [w_left * r for r in [0.11, 0.07, 0.08, 0.11, 0.09, 0.07, 0.10, 0.10, 0.09, 0.10, 0.08]]
-        c2_widths = [w_right * r for r in [0.62, 0.18, 0.20]]
-        t1 = _build_grid_table(df_c1_centros, col_widths=c1_widths, font_sz=6.4)
-        t2 = _build_grid_table(df_c2_motivos, col_widths=c2_widths, font_sz=6.4)
+    # Fila superior: Cuadro 1 (67% ancho) + Cuadro 2 (33% ancho)
+    if (
+        df_c1_centros is not None and not df_c1_centros.empty
+        and df_c2_motivos is not None and not df_c2_motivos.empty
+    ):
+        gap = 8
+        w_left = avail_w * 0.67 - gap
+        w_right = avail_w * 0.33
+        # 11 columnas: CENTRO, PNP, SENAN, SENAFRONT, MINSEG, MNJ, PROGRAMADO, PRESENTES, FALTOS, % COBERTURA, ESTATUS REPORTE
+        c1_ratios = [1.15, 0.65, 0.75, 1.05, 0.80, 0.65, 1.15, 1.05, 0.80, 1.10, 1.15]
+        # 3 columnas: MOTIVO DE AUSENCIA, CANTIDAD, % FALTOS
+        c2_ratios = [2.35, 0.75, 0.85]
+        t1 = _build_grid_table(df_c1_centros, total_w=w_left, col_ratios=c1_ratios, font_sz=6.0)
+        t2 = _build_grid_table(df_c2_motivos, total_w=w_right, col_ratios=c2_ratios, font_sz=6.0)
         wrap_12 = Table(
-            [[Paragraph("1. CONSOLIDADO POR CENTRO Y ESTAMENTO", st_sec), Paragraph("2. DESGLOSE DE FALTOS POR MOTIVO (INCLUYE FSM)", st_sec)], [t1, t2]],
-            colWidths=[avail_w * 0.65, avail_w * 0.35],
+            [
+                [
+                    Paragraph("1. CONSOLIDADO POR CENTRO Y ESTAMENTO", st_sec),
+                    Paragraph("2. DESGLOSE DE FALTOS POR MOTIVO (INCLUYE FSM)", st_sec),
+                ],
+                [t1, t2],
+            ],
+            colWidths=[avail_w * 0.67, avail_w * 0.33],
         )
-        wrap_12.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 4), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
+        wrap_12.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+            ("TOPPADDING", (0, 0), (-1, -1), 0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ]))
         elems.append(wrap_12)
         elems.append(Spacer(1, 4))
 
+    # Cuadro 3: Distribución por Turno de Servicio y Centro (13 columnas exactas)
     if df_c3_turnos is not None and not df_c3_turnos.empty:
         elems.append(Paragraph("3. DISTRIBUCIÓN DE EFECTIVO PROGRAMADO POR TURNO DE SERVICIO Y CENTRO", st_sec))
-        t3_ratios = [0.22, 0.07, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.065, 0.065, 0.06]
-        s_r = sum(t3_ratios)
-        t3_widths = [avail_w * (x / s_r) for x in t3_ratios]
-        elems.append(_build_grid_table(df_c3_turnos, col_widths=t3_widths, font_sz=6.4))
+        # 13 columnas: TURNO DE SERVICIO + 8 centros + PROGRAMADO + PRESENTES + FALTOS + % COBERTURA
+        t3_ratios = [2.25, 0.65, 0.75, 0.75, 0.75, 0.75, 0.75, 0.80, 0.75, 1.05, 0.95, 0.75, 1.00]
+        elems.append(_build_grid_table(df_c3_turnos, total_w=avail_w, col_ratios=t3_ratios, font_sz=6.0))
         elems.append(Spacer(1, 4))
 
+    # Cuadro 4: Detalle exclusivo de unidades FALTO (8 columnas)
     elems.append(Paragraph("4. DETALLE DE UNIDADES FALTAS (DATOS PRINCIPALES — INCLUYE FSM: FALTO SIN MOTIVO)", st_sec))
     if df_c4_faltos is not None and not df_c4_faltos.empty:
-        f4_ratios = [0.08, 0.08, 0.11, 0.18, 0.10, 0.12, 0.15, 0.16]
-        f4_widths = [avail_w * x for x in f4_ratios]
-        elems.append(_build_grid_table(df_c4_faltos, col_widths=f4_widths, font_sz=6.4))
+        f4_ratios = [0.75, 0.85, 1.05, 1.85, 1.05, 1.25, 1.35, 1.85]
+        elems.append(_build_grid_table(df_c4_faltos, total_w=avail_w, col_ratios=f4_ratios, font_sz=6.2))
     else:
         elems.append(Paragraph("Sin unidades con estatus FALTO en el corte y filtro seleccionados.", st_sub))
 
     elems.append(Spacer(1, 5))
-    elems.append(Paragraph(f"<b>Emitido por:</b> {_pdf_cell_str(usuario_emite)} &nbsp;|&nbsp; <b>Generado:</b> {_pdf_cell_str(timestamp_str)} &nbsp;|&nbsp; <i>Resumen numérico + detalle exclusivo de faltos (omite listado completo de presentes).</i>", st_sub))
+    elems.append(
+        Paragraph(
+            f"<b>Emitido por:</b> {_pdf_cell_str(usuario_emite)} &nbsp;|&nbsp; "
+            f"<b>Generado:</b> {_pdf_cell_str(timestamp_str)} &nbsp;|&nbsp; "
+            "<i>Resumen numérico + detalle exclusivo de faltos (omite listado completo de presentes).</i>",
+            st_sub,
+        )
+    )
+
     doc.build(elems)
     buf.seek(0)
     return buf.getvalue()
