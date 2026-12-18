@@ -40,7 +40,42 @@ st.markdown(
     <style>
     #MainMenu {{visibility: hidden;}}
     footer {{visibility: hidden;}}
-    header {{visibility: hidden;}}
+
+    /* Header transparente (sin ocultarlo del todo para no perder el botón en móviles) */
+    header[data-testid="stHeader"] {{
+        background: transparent !important;
+    }}
+    [data-testid="stToolbar"], [data-testid="stDecoration"] {{
+        visibility: hidden !important;
+        display: none !important;
+    }}
+
+    /* BLOQUEO: Oculta el botón "<<" para que los usuarios no cierren el menú lateral */
+    [data-testid="stSidebarCollapseButton"],
+    [data-testid="stSidebar"] button[kind="header"],
+    [data-testid="stSidebar"] [data-testid="baseButton-headerNoPadding"] {{
+        display: none !important;
+    }}
+
+    /* Mantiene el panel lateral siempre visible y fijo en pantallas de escritorio */
+    @media (min-width: 768px) {{
+        [data-testid="stSidebar"] {{
+            min-width: 280px !important;
+            max-width: 280px !important;
+            transform: none !important;
+            visibility: visible !important;
+        }}
+    }}
+
+    /* Si se abre desde celular, mantiene visible la flecha ">>" en neón */
+    [data-testid="stExpandSidebarButton"],
+    [data-testid="collapsedControl"] {{
+        visibility: visible !important;
+        color: #00d4ff !important;
+        background-color: rgba(10, 15, 25, 0.9) !important;
+        border: 1px solid #00d4ff !important;
+        border-radius: 8px !important;
+    }}
 
     /* Fondo de video fijo a pantalla completa */
     .video-background {{
