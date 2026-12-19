@@ -247,6 +247,27 @@ ROLES_USUARIOS = {
     "CEVIBO": "INVITADO",
 }
 
+CENTRO_POR_USUARIO = {
+    "COMDA": "COMDA",
+    "CONC5": "CON",
+    "CORCOLON": "CORCOL",
+    "COMSAM": "COMSAM",
+    "COMAR": "COMAR",
+    "COMCHE": "COMCH",
+    "COMCHEP": "COMCHEP",
+    "CEVIBO": "CEVIBO",
+}
+
+def obtener_usuarios_permitidos():
+    try:
+        if "usuarios_permitidos" in st.secrets:
+            sec_users = dict(st.secrets["usuarios_permitidos"])
+            if sec_users:
+                return {str(k).strip().upper(): str(v).strip().upper() for k, v in sec_users.items()}
+    except Exception:
+        pass
+    return USUARIOS_PERMITIDOS
+
 # --- CONFIGURACIÓN DE GOOGLE SHEETS ---
 ID_HOJA = "10RXYbyOVD8DVUvwCDwVa3Btpj9dd2mLv5cacJRCAKes"
 PESTANA_PERSONAL = "Plan_de_Recojo"
@@ -508,28 +529,54 @@ def conectar_google_sheets():
         dict(st.secrets["gcp_service_account"]), scopes=scopes
     )
     return gspread.authorize(creds)
+    
+@st.cache_resource(ttl=300)
+def obtener_libro_sheets():
+    return conectar_google_sheets().open_by_key(ID_HOJA)
+
+_HEADERS_VERIFICADOS = set()
 
 def obtener_o_crear_worksheet(nombre_pestana, columnas_hdr=None):
     if columnas_hdr is None:
-        if nombre_pestana == PESTANA_NOVEDADES:
-            columnas_hdr = COLUMNAS_NOVEDADES
-        elif nombre_pestana == PESTANA_PARTE_DIARIO:
-            columnas_hdr = COLUMNAS_PARTE_DIARIO
-        elif nombre_pestana == PESTANA_CHAT:
-            columnas_hdr = COLUMNAS_CHAT
-        elif nombre_pestana == PESTANA_SANCIONES:
-            columnas_hdr = COLUMNAS_SANCIONES
-        else:
-            columnas_hdr = COLUMNAS_OFICIALES
-    cliente_gs = conectar_google_sheets()
-    libro = cliente_gs.open_by_key(ID_HOJA)
+        columnas_hdr = {
+            PESTANA_NOVEDADES: COLUMNAS_NOVEDADES,
+            PESTANA_PARTE_DIARIO: COLUMNAS_PARTE_DIARIO,
+            PESTANA_CHAT: COLUMNAS_CHAT,
+            PESTANA_SANCIONES: COLUMNAS_SANCIONES,
+        }.get(nombre_pestana, COLUMNAS_OFICIALES)
+    libro = obtener_libro_sheets()
     try:
         ws = libro.worksheet(nombre_pestana)
     except gspread.WorksheetNotFound:
         ws = libro.add_worksheet(title=nombre_pestana, rows=1000, cols=len(columnas_hdr))
-    if not ws.row_values(1):
         ws.append_row(columnas_hdr, value_input_option="USER_ENTERED")
+        _HEADERS_VERIFICADOS.add(nombre_pestana)
+        return ws
+    if nombre_pestana not in _HEADERS_VERIFICADOS:
+        if not ws.row_values(1):
+            ws.append_row(columnas_hdr, value_input_option="USER_ENTERED")
+        _HEADERS_VERIFICADOS.add(nombre_pestana)
     return ws
+    
+def _buscar_fila_sheet_por_identidad(todos, cedula, posic, fallback_idx):
+    ced_u, pos_u = limpiar_valor(cedula), limpiar_valor(posic)
+    if ced_u or pos_u:
+        for r_idx in range(1, len(todos)):
+            fila_r = todos[r_idx]
+            ced_r = limpiar_valor(fila_r[7]) if len(fila_r) > 7 else ""
+            pos_r = limpiar_valor(fila_r[3]) if len(fila_r) > 3 else ""
+            if ced_u and pos_u and ced_r == ced_u and pos_r == pos_u:
+                return r_idx + 1
+        for r_idx in range(1, len(todos)):
+            fila_r = todos[r_idx]
+            ced_r = limpiar_valor(fila_r[7]) if len(fila_r) > 7 else ""
+            pos_r = limpiar_valor(fila_r[3]) if len(fila_r) > 3 else ""
+            if (ced_u and ced_r == ced_u) or (pos_u and pos_r == pos_u):
+                return r_idx + 1
+    fila_sheet = fallback_idx + 2
+    if fila_sheet < 2 or fila_sheet > len(todos):
+        raise IndexError("No se encontró la fila seleccionada en Google Sheets.")
+    return fila_sheet
 
 def ordenar_pestana_por_rango(nombre_pestana):
     if nombre_pestana not in PESTANAS_ORDENADAS_RANGO:
@@ -560,35 +607,38 @@ def ordenar_pestana_por_rango(nombre_pestana):
     ws.clear()
     ws.update(range_name=f"A1:BH{len(matriz_final)}", values=matriz_final, value_input_option="USER_ENTERED")
 
-def guardar_cambios_lote_personal(nombre_pestana, df_editado_completo, usuario_actual, timestamp_str):
+def guardar_cambios_lote_personal(nombre_pestana, df_original_base, df_editado_completo, usuario_actual, timestamp_str):
     ws = obtener_o_crear_worksheet(nombre_pestana, COLUMNAS_OFICIALES)
     todos = ws.get_all_values()
     encabezado = todos[0][:len(COLUMNAS_OFICIALES)] if todos else COLUMNAS_OFICIALES
     encabezado = encabezado + COLUMNAS_OFICIALES[len(encabezado):]
-
     usuario_limpio = limpiar_valor(usuario_actual) or "ADMINISTRADOR"
+    orig_map = {}
+    if df_original_base is not None and not df_original_base.empty:
+        for idx_o, r_o in df_original_base.iterrows():
+            orig_map[idx_o] = [
+                limpiar_valor(r_o.get(col, "")) if col not in ("TIMESTAMP", "USUARIO_REGISTRO") else str(r_o.get(col, "")).strip()
+                for col in COLUMNAS_OFICIALES
+            ]
     filas_salida = []
-
-    for _, row_ed in df_editado_completo.iterrows():
+    for idx_ed, row_ed in df_editado_completo.iterrows():
         fila_60 = [
             limpiar_valor(row_ed.get(col, "")) if col not in ("TIMESTAMP", "USUARIO_REGISTRO") else str(row_ed.get(col, "")).strip()
             for col in COLUMNAS_OFICIALES
         ]
         if not any(str(c).strip() != "" for c in fila_60):
             continue
-        fila_60[0] = timestamp_str
-        fila_60[1] = f"{usuario_limpio} (OP. EXCEL {timestamp_str})"
+        prev_60 = orig_map.get(idx_ed)
+        if prev_60 is not None and [x for i, x in enumerate(fila_60) if i not in (0, 1)] == [x for i, x in enumerate(prev_60) if i not in (0, 1)]:
+            fila_60[0], fila_60[1] = prev_60[0], prev_60[1]
+        else:
+            fila_60[0] = timestamp_str
+            fila_60[1] = f"{usuario_limpio} (OP. EXCEL {timestamp_str})"
         filas_salida.append(fila_60)
-
     if nombre_pestana in PESTANAS_ORDENADAS_RANGO:
         filas_salida = sorted(filas_salida, key=clave_orden_rango_posic)
-
     for idx_f, fila_f in enumerate(filas_salida, start=2):
-        f_edad, f_serv, f_hijos = formulas_fila_personal(idx_f)
-        fila_f[9] = f_edad
-        fila_f[16] = f_serv
-        fila_f[52] = f_hijos
-
+        fila_f[9], fila_f[16], fila_f[52] = formulas_fila_personal(idx_f)
     matriz_final = [encabezado] + filas_salida
     ws.clear()
     ws.update(range_name=f"A1:BH{len(matriz_final)}", values=matriz_final, value_input_option="USER_ENTERED")
@@ -623,6 +673,106 @@ def actualizar_fila_personal(nombre_pestana, indice_df, datos_actualizados, usua
         ordenar_pestana_por_rango(nombre_pestana)
 
     leer_pestana_df.clear()
+
+def actualizar_estado_novedad(id_nov, nuevo_estado, nueva_f_fin_str, obs_extra, usuario_actual, timestamp_str):
+    ws = obtener_o_crear_worksheet(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
+    todos = ws.get_all_values()
+    fila_sheet = next(
+        (i + 1 for i in range(1, len(todos)) if todos[i] and str(todos[i][0]).strip().upper() == str(id_nov).strip().upper()),
+        None,
+    )
+    if fila_sheet is None:
+        raise ValueError(f"No se encontró el expediente {id_nov}.")
+    num_cols = len(COLUMNAS_NOVEDADES)
+    fila_act = todos[fila_sheet - 1][:num_cols] + [""] * max(0, num_cols - len(todos[fila_sheet - 1]))
+    fila_act[1] = timestamp_str
+    fila_act[2] = f"{limpiar_valor(usuario_actual)} (ACT. {timestamp_str})"
+    if nueva_f_fin_str:
+        fila_act[18] = nueva_f_fin_str
+    fila_act[21] = limpiar_valor(nuevo_estado)
+    fila_act[19], fila_act[20], fila_act[22] = formulas_fila_novedad(fila_sheet)
+    if limpiar_valor(obs_extra):
+        prev_o = str(fila_act[26]).strip()
+        fila_act[26] = f"{prev_o} | {limpiar_valor(obs_extra)}" if prev_o else limpiar_valor(obs_extra)
+    ws.update(range_name=f"A{fila_sheet}:AA{fila_sheet}", values=[fila_act], value_input_option="USER_ENTERED")
+    leer_pestana_df.clear()
+    return fila_act
+
+def sincronizar_novedad_en_parte_diario(cedula, posic, fecha_inicio, fecha_fin, tipo_nov, subtipo_nov, doc_respaldo, id_nov, estado_tramite):
+    est_norm = limpiar_valor(estado_tramite)
+    f_ini, f_fin = parsear_fecha_simple(fecha_inicio), parsear_fecha_simple(fecha_fin)
+    if not f_ini or not f_fin:
+        return 0
+    ws = obtener_o_crear_worksheet(PESTANA_PARTE_DIARIO, COLUMNAS_PARTE_DIARIO)
+    valores = ws.get_all_values()
+    if len(valores) <= 20:
+        return 0
+    ced_u, pos_u = limpiar_valor(cedula), limpiar_valor(posic)
+    tipo_n, subtipo_n = limpiar_valor(tipo_nov), limpiar_valor(subtipo_nov)
+    tag_nov = f"CRUZADO AUTOMÁTICAMENTE CON {limpiar_valor(id_nov)}"
+    actualizadas = 0
+    if est_norm in ("VIGENTE", "PRORROGADO"):
+        if tipo_n == "VACACIONES":
+            motivo_res = (
+                "VAC. PENDIENTES"
+                if "PENDIENTE" in subtipo_n
+                else (
+                    "VAC. X PRESCRI. MÉDICA"
+                    if ("PRESCRI" in subtipo_n or "MEDICA" in subtipo_n or "MÉDICA" in subtipo_n)
+                    else "VAC. NORMALES"
+                )
+            )
+        elif tipo_n in ("ATENCIÓN MÉDICA", "ATENCION MEDICA", "ATM"):
+            motivo_res = "ATM"
+        elif tipo_n in ("FALTO SIN MOTIVO", "FSM"):
+            motivo_res = "FSM"
+        else:
+            motivo_res = {"INCAPACIDAD": "INCAPACITADO", "PERMISO": "PERMISO", "LICENCIA": "LICENCIA"}.get(tipo_n, tipo_n or "PERMISO")
+        cruce_txt = f"{tipo_n} VIGENTE ({subtipo_n})".strip()
+        for r_idx in range(20, len(valores)):
+            fila_v = valores[r_idx]
+            if len(fila_v) < 18:
+                continue
+            f_part = parsear_fecha_simple(fila_v[1])
+            if not f_part or not (f_ini <= f_part <= f_fin):
+                continue
+            pos_p = limpiar_valor(fila_v[10]) if len(fila_v) > 10 else ""
+            ced_p = limpiar_valor(fila_v[13]) if len(fila_v) > 13 else ""
+            if not ((ced_u and ced_p and ced_u == ced_p) or (pos_u and pos_p and pos_u == pos_p)):
+                continue
+            fila_21 = fila_v[:21] + [""] * max(0, 21 - len(fila_v))
+            fila_21[16], fila_21[17], fila_21[18] = "FALTO", motivo_res, cruce_txt
+            if limpiar_valor(doc_respaldo):
+                fila_21[19] = limpiar_valor(doc_respaldo)
+            obs_prev = str(fila_21[20]).strip()
+            if tag_nov.upper() not in obs_prev.upper():
+                fila_21[20] = f"{obs_prev} | {tag_nov}" if obs_prev else tag_nov
+            ws.update(range_name=f"A{r_idx + 1}:U{r_idx + 1}", values=[fila_21], value_input_option="USER_ENTERED")
+            actualizadas += 1
+    elif est_norm in ("FINALIZADO", "ANULADO"):
+        for r_idx in range(20, len(valores)):
+            fila_v = valores[r_idx]
+            if len(fila_v) < 18:
+                continue
+            f_part = parsear_fecha_simple(fila_v[1])
+            if not f_part or not (f_ini <= f_part <= f_fin):
+                continue
+            pos_p = limpiar_valor(fila_v[10]) if len(fila_v) > 10 else ""
+            ced_p = limpiar_valor(fila_v[13]) if len(fila_v) > 13 else ""
+            if not ((ced_u and ced_p and ced_u == ced_p) or (pos_u and pos_p and pos_u == pos_p)):
+                continue
+            obs_prev = str(fila_v[20]).strip() if len(fila_v) > 20 else ""
+            if "CRUZADO AUTOMÁTICAMENTE" in obs_prev.upper() or "NOV-" in obs_prev.upper():
+                fila_21 = fila_v[:21] + [""] * max(0, 21 - len(fila_v))
+                fila_21[16], fila_21[17], fila_21[18] = "PRESENTE", "N/A", ""
+                fila_21[20] = " | ".join(
+                    [p.strip() for p in obs_prev.split("|") if "CRUZADO AUTOMÁTICAMENTE" not in p.upper() and "NOV-" not in p.upper()]
+                )
+                ws.update(range_name=f"A{r_idx + 1}:U{r_idx + 1}", values=[fila_21], value_input_option="USER_ENTERED")
+                actualizadas += 1
+    if actualizadas > 0:
+        st.cache_data.clear()
+    return actualizadas
 
 @st.cache_data(ttl=60)
 def leer_parte_diario_df():
@@ -1781,7 +1931,7 @@ def pantalla_login():
             submitted = st.form_submit_button("Iniciar Sesión", use_container_width=True)
 
             if submitted:
-                usuarios_norm = {k.strip().upper(): v.strip().upper() for k, v in USUARIOS_PERMITIDOS.items()}
+                usuarios_norm = obtener_usuarios_permitidos()
                 roles_norm = {k.strip().upper(): v.strip().upper() for k, v in ROLES_USUARIOS.items()}
 
                 if user in usuarios_norm and usuarios_norm[user] == password.upper():
@@ -2648,7 +2798,7 @@ else:
         d1, d2, d3, d4, d5 = st.columns(5)
         nov_tipo = d1.selectbox(
             "TIPO_NOVEDAD *",
-            ["PERMISO", "INCAPACIDAD", "LICENCIA", "VACACIONES"],
+            ["PERMISO", "INCAPACIDAD", "LICENCIA", "VACACIONES", "ATENCIÓN MÉDICA (ATM)", "FALTO SIN MOTIVO (FSM)"],
             key=f"nov_tipo_{nov_reset_n}",
         )
         if nov_tipo == "VACACIONES":
@@ -2730,10 +2880,22 @@ else:
                     ]
 
                     ws_nov.append_row(fila_nov, value_input_option="USER_ENTERED")
+                    cruces_pd = sincronizar_novedad_en_parte_diario(
+                        nov_cedula,
+                        nov_posic,
+                        str(nov_f_inicio),
+                        str(nov_f_fin),
+                        nov_tipo,
+                        nov_subtipo,
+                        nov_doc,
+                        id_nov,
+                        nov_estado,
+                    )
                     leer_pestana_df.clear()
                     st.session_state.nov_msg_ok = (
                         f"✔️ Registro **{id_nov}** ({limpiar_valor(nov_tipo)} · {limpiar_valor(nov_subtipo)}) "
-                        f"guardado en **`{PESTANA_NOVEDADES}`**. Estado automático: **{alerta_live}**"
+                        f"guardado en **`{PESTANA_NOVEDADES}`**. Estado automático: **{alerta_live}** "
+                        f"({cruces_pd} cruce(s) en Parte Diario)"
                     )
                     st.session_state.nov_form_reset += 1
                     st.rerun()
@@ -2741,7 +2903,6 @@ else:
                     st.error(f"❌ Error al guardar en `{PESTANA_NOVEDADES}`: {e}")
 
         st.markdown("</div>", unsafe_allow_html=True)
-
 
     # ==========================================
     # MÓDULO 4: PARTE DIARIO DE PERSONAL (MOTOR HÍBRIDO + PDF EJECUTIVO NUMÉRICO Y FALTOS)
@@ -4677,6 +4838,7 @@ else:
 
                         guardar_cambios_lote_personal(
                             nombre_pestana=hoja_op_sel,
+                            df_original_base=df_op_base,
                             df_editado_completo=df_final_guardar,
                             usuario_actual=st.session_state.get("usuario_actual", "ADMINISTRADOR"),
                             timestamp_str=timestamp_actual,
