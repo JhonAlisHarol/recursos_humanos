@@ -262,7 +262,7 @@ ACCESO_MODULOS_POR_ROL = {
     "INVITADO": {
         "📈 Dashboard Ejecutivo": "HABILITADO",
         "➕ Registro Individual": "HABILITADO",
-        "🔄 Movimiento de Unidades": "HABILITADO",
+        "🔄 Movimiento de Unidades": "DESHABILITADO",
         "🩺 Permisos, Incapacidades, Licencias y Vacaciones": "HABILITADO",
         "📋 Parte Diario de Personal": "HABILITADO",
         "📊 Consulta de Bases de Datos": "HABILITADO",
