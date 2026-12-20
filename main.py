@@ -258,6 +258,45 @@ CENTRO_POR_USUARIO = {
     "CEVIBO": "CEVIBO",
 }
 
+ACCESO_MODULOS_POR_ROL = {
+    "INVITADO": {
+        "📈 Dashboard Ejecutivo": "HABILITADO",
+        "➕ Registro Individual": "HABILITADO",
+        "🔄 Movimiento de Unidades": "HABILITADO",
+        "🩺 Permisos, Incapacidades, Licencias y Vacaciones": "HABILITADO",
+        "📋 Parte Diario de Personal": "HABILITADO",
+        "📊 Consulta de Bases de Datos": "DESHABILITADO",
+        "⚖️ Sanciones y Expediente": "DESHABILITADO",
+        "🗂️ Hoja Mecanizada": "DESHABILITADO",
+        "💬 Chat Institucional": "HABILITADO",
+        "🛠️ Módulo de Operación": "DESHABILITADO",
+    },
+    "ADMINISTRADOR": {
+        "📈 Dashboard Ejecutivo": "HABILITADO",
+        "➕ Registro Individual": "HABILITADO",
+        "🔄 Movimiento de Unidades": "HABILITADO",
+        "🩺 Permisos, Incapacidades, Licencias y Vacaciones": "HABILITADO",
+        "📋 Parte Diario de Personal": "HABILITADO",
+        "📊 Consulta de Bases de Datos": "HABILITADO",
+        "⚖️ Sanciones y Expediente": "HABILITADO",
+        "🗂️ Hoja Mecanizada": "HABILITADO",
+        "💬 Chat Institucional": "HABILITADO",
+        "🛠️ Módulo de Operación": "HABILITADO",
+    },
+}
+
+MODULOS_MENU = list(ACCESO_MODULOS_POR_ROL["ADMINISTRADOR"].keys())
+
+def modulos_habilitados_para_rol(rol_usuario: str) -> list[str]:
+    rol = (rol_usuario or "INVITADO").strip().upper()
+    if rol == "ADMINISTRADOR":
+        return MODULOS_MENU.copy()
+    reglas = ACCESO_MODULOS_POR_ROL.get(rol, ACCESO_MODULOS_POR_ROL["INVITADO"])
+    return [
+        mod for mod in MODULOS_MENU
+        if str(reglas.get(mod, "DESHABILITADO")).strip().upper() == "HABILITADO"
+    ]
+
 def obtener_usuarios_permitidos():
     try:
         if "usuarios_permitidos" in st.secrets:
@@ -2039,9 +2078,11 @@ else:
 
         st.divider()
         st.subheader("Módulos de Operación")
+        rol_actual = st.session_state.get("rol_usuario", "INVITADO")
+        opciones_menu_rol = modulos_habilitados_para_rol(rol_actual) or MODULOS_MENU
         modulo_activo = st.radio(
             "Seleccione un módulo:",
-            modulos_menu,
+            opciones_menu_rol,
             index=0,
             label_visibility="collapsed",
         )
@@ -2057,6 +2098,10 @@ else:
     hoy_pa = ahora_pa.date()
     hora_actual_pa = ahora_pa.strftime("%H:%M")
     timestamp_actual = ahora_pa.strftime("%Y-%m-%d %H:%M:%S")
+
+    if modulo_activo not in opciones_menu_rol:
+        st.warning("Este módulo está DESHABILITADO para tu rol actual.")
+        st.stop()
 
     if modulo_activo != "💬 Chat Institucional":
         df_chat_aviso = leer_chat_df()
