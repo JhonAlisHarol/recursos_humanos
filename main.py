@@ -2365,10 +2365,10 @@ def _leer_pestana_df_raw(nombre_pestana, columnas_esperadas):
                 if d_rest != "":
                     df.loc[idx_r, "DIAS_RESTANTES"] = d_rest
                 df.loc[idx_r, "ALERTA_REINTEGRO"] = d_alerta
-            return df
-        except Exception as e:
-            st.error(f"❌ Error al leer la pestaña `{nombre_pestana}`: {e}")
-            return pd.DataFrame(columns=columnas_esperadas)
+        return df
+    except Exception as e:
+        st.error(f"❌ Error al leer la pestaña `{nombre_pestana}`: {e}")
+        return pd.DataFrame(columns=columnas_esperadas)
 
 def leer_pestana_df(nombre_pestana, columnas_esperadas):
     df = _leer_pestana_df_raw(nombre_pestana, columnas_esperadas)
