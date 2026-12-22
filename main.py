@@ -5035,95 +5035,7 @@ else:
                                 except Exception as e_err:
                                     st.error(f"❌ Error al actualizar el registro: {e_err}")
 
-                st.markdown("</div>", unsafe_allow_html=True)
-
-            with sub_tab_1:
-                renderizar_visor_y_editor_personal(PESTANA_PERSONAL, "recojo")
-
-            with sub_tab_2:
-                renderizar_visor_y_editor_personal(PESTANA_AGREGADAS, "agregadas")
-
-            with sub_tab_3:
-                renderizar_visor_y_editor_personal(PESTANA_JUB_PRES_TRAS, "jub_pres_tras")
-
-        with tab_bd_novedades:
-            df_nov = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
-            st.markdown('<div class="neon-card">', unsafe_allow_html=True)
-
-            if df_nov.empty:
-                st.info(
-                    f"La pestaña **`{PESTANA_NOVEDADES}`** aún no tiene registros cargados. "
-                    "Puedes agregarlos desde el módulo **🩺 Permisos, Incapacidades, Licencias y Vacaciones**."
-                )
-            else:
-                fn1, fn2, fn3, fn4 = st.columns([2, 1, 1, 1])
-                busq_nov = fn1.text_input(
-                    "🔎 Buscar por Cédula, Nombre, Apellido, Posición o ID:",
-                    key="nov_busq",
-                ).strip().upper()
-
-                tipos_disp = ["TODOS"] + sorted([str(x).strip() for x in df_nov["TIPO_NOVEDAD"].unique() if str(x).strip() != ""])
-                filtro_tipo_nov = fn2.selectbox("Tipo de Novedad:", tipos_disp, key="nov_tipo_f")
-
-                cen_nov_disp = ["TODOS"] + sorted([str(x).strip() for x in df_nov["ASIGNADO_CENTRO"].unique() if str(x).strip() != ""])
-                filtro_cen_nov = fn3.selectbox("Centro:", cen_nov_disp, key="nov_cen_f")
-
-                est_nov_disp = ["TODOS"] + sorted([str(x).strip() for x in df_nov["ESTADO_TRAMITE"].unique() if str(x).strip() != ""])
-                filtro_est_nov = fn4.selectbox("Estado Trámite:", est_nov_disp, key="nov_est_f")
-
-                fn5, fn6 = st.columns(2)
-                imp_nov_disp = (
-                    ["TODOS"] + sorted([str(x).strip() for x in df_nov["IMPACTO_OPERATIVO"].unique() if str(x).strip() != ""])
-                    if "IMPACTO_OPERATIVO" in df_nov.columns
-                    else ["TODOS"]
-                )
-                filtro_imp_nov = fn5.selectbox("Impacto Operativo:", imp_nov_disp, key="nov_imp_f")
-                filtro_alerta_nov = fn6.selectbox(
-                    "Alerta de Reintegro:",
-                    ["TODOS", "VENCIDO", "PRÓXIMO A REINCORPORAR", "EN CURSO", "REINCORPORADO", "ANULADO"],
-                    key="nov_alerta_f",
-                )
-
-                df_nov_filt = df_nov.copy()
-                if busq_nov:
-                    mask_n = (
-                        df_nov_filt["CEDULA"].str.upper().str.contains(busq_nov, na=False)
-                        | df_nov_filt["NOMBRE"].str.upper().str.contains(busq_nov, na=False)
-                        | df_nov_filt["APELLIDO"].str.upper().str.contains(busq_nov, na=False)
-                        | df_nov_filt["POSIC"].str.upper().str.contains(busq_nov, na=False)
-                        | df_nov_filt["ID_NOVEDAD"].str.upper().str.contains(busq_nov, na=False)
-                    )
-                    df_nov_filt = df_nov_filt[mask_n]
-                if filtro_tipo_nov != "TODOS":
-                    df_nov_filt = df_nov_filt[df_nov_filt["TIPO_NOVEDAD"].astype(str).str.strip() == filtro_tipo_nov]
-                if filtro_cen_nov != "TODOS":
-                    df_nov_filt = df_nov_filt[df_nov_filt["ASIGNADO_CENTRO"].astype(str).str.strip() == filtro_cen_nov]
-                if filtro_est_nov != "TODOS":
-                    df_nov_filt = df_nov_filt[df_nov_filt["ESTADO_TRAMITE"].astype(str).str.strip() == filtro_est_nov]
-                if filtro_imp_nov != "TODOS" and "IMPACTO_OPERATIVO" in df_nov_filt.columns:
-                    df_nov_filt = df_nov_filt[df_nov_filt["IMPACTO_OPERATIVO"].astype(str).str.strip() == filtro_imp_nov]
-                if filtro_alerta_nov != "TODOS" and "ALERTA_REINTEGRO" in df_nov_filt.columns:
-                    df_nov_filt = df_nov_filt[
-                        df_nov_filt["ALERTA_REINTEGRO"].astype(str).str.upper().str.contains(filtro_alerta_nov, na=False)
-                    ]
-
-                cn_info, cn_dl = st.columns([3.5, 1.5])
-                cn_info.markdown(
-                    f"**Pestaña:** `{PESTANA_NOVEDADES}` · **Consulta filtrada:** `{len(df_nov_filt)}` de `{len(df_nov)}` registros (27 columnas)"
-                )
-                cn_dl.download_button(
-                    label=f"📥 Descargar Consulta ({len(df_nov_filt)} reg.)",
-                    data=convertir_df_a_excel(df_nov_filt, "Permisos_Incapacidades"),
-                    file_name=f"Consulta_Permisos_Incapacidades_{hoy_pa.strftime('%Y%m%d')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True,
-                    disabled=df_nov_filt.empty,
-                    key="nov_dl",
-                )
-
-                st.dataframe(df_nov_filt, use_container_width=True, height=520)
-
-                st.markdown("</div>", unsafe_allow_html=True)
+    st.markdown("</div>", unsafe_allow_html=True)
 
     with tab_bd_sanciones:
         df_san_bd = leer_pestana_df(PESTANA_SANCIONES, COLUMNAS_SANCIONES)
@@ -5298,6 +5210,10 @@ else:
 
         st.markdown("</div>", unsafe_allow_html=True)
 
+    # ==========================================
+    # MÓDULO 5B: SANCIONES, ARRESTOS Y EXPEDIENTE DOCUMENTAL
+    # ==========================================
+    
     # ==========================================
     # MÓDULO 5B: SANCIONES, ARRESTOS Y EXPEDIENTE DOCUMENTAL
     # ==========================================
