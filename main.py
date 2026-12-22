@@ -2689,7 +2689,7 @@ else:
     es_admin = rol_actual == "ADMINISTRADOR"
 
     st.markdown(
-        '<p class="author">CENTRO DE OPERACIÓN NACIONAL - GESTIÓN DE PERSONAL - ENCARGADA: </p>',
+        '<p class="author">CENTRO DE OPERACIÓN NACIONAL - GESTIÓN DE PERSONAL - ENCARGADA: TENIENTE TANISHKA CONEY</p>',
         unsafe_allow_html=True,
     )
 
