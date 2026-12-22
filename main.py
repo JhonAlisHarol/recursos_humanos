@@ -5209,11 +5209,7 @@ else:
             st.dataframe(df_vis_15d, use_container_width=True, hide_index=True, height=440)
 
         st.markdown("</div>", unsafe_allow_html=True)
-
-    # ==========================================
-    # MÓDULO 5B: SANCIONES, ARRESTOS Y EXPEDIENTE DOCUMENTAL
-    # ==========================================
-    
+        
     # ==========================================
     # MÓDULO 5B: SANCIONES, ARRESTOS Y EXPEDIENTE DOCUMENTAL
     # ==========================================
