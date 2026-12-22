@@ -5035,14 +5035,14 @@ else:
                                 except Exception as e_err:
                                     st.error(f"❌ Error al actualizar el registro: {e_err}")
 
-                    st.markdown("</div>", unsafe_allow_html=True)
+                st.markdown("</div>", unsafe_allow_html=True)
 
-                with sub_tab_1:
-                    renderizar_visor_y_editor_personal("Plan_de_Recojo", "bd_recojo")
-                with sub_tab_2:
-                    renderizar_visor_y_editor_personal("Unidades_Agregadas", "bd_agregadas")
-                with sub_tab_3:
-                    renderizar_visor_y_editor_personal("Vac.Jubilacion_U.Prestados_U.Trasladados", "bd_vac_jub")
+            with sub_tab_1:
+                renderizar_visor_y_editor_personal("Plan_de_Recojo", "bd_recojo")
+            with sub_tab_2:
+                renderizar_visor_y_editor_personal("Unidades_Agregadas", "bd_agregadas")
+            with sub_tab_3:
+                renderizar_visor_y_editor_personal("Vac.Jubilacion_U.Prestados_U.Trasladados", "bd_vac_jub")
 
         with tab_bd_novedades:
             df_nov_bd = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
