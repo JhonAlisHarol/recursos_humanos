@@ -2747,7 +2747,7 @@ else:
         "📋 Parte Diario de Personal",
         "📊 Consulta de Bases de Datos",
         "⚖️ Sanciones y Expediente",
-        "🪪 Hoja Mecanizada",
+        "🗂️ Hoja Mecanizada",
         "💬 Chat Institucional",
     ]
     if es_admin:
