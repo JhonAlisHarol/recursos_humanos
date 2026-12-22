@@ -4630,7 +4630,7 @@ else:
             )
             st.markdown("</div>", unsafe_allow_html=True)
 
-    # ==========================================
+        # ==========================================
     # MÓDULO 5: CONSULTA Y EDICIÓN DE BASES DE DATOS
     # ==========================================
     elif modulo_activo == "📊 Consulta de Bases de Datos":
@@ -5035,12 +5035,84 @@ else:
                                 except Exception as e_err:
                                     st.error(f"❌ Error al actualizar el registro: {e_err}")
 
-        st.markdown("</div>", unsafe_allow_html=True)
-    
+                st.markdown("</div>", unsafe_allow_html=True)
+
+            with sub_tab_1:
+                renderizar_visor_y_editor_personal(PESTANA_PERSONAL_RECOJO, "bd_recojo")
+            with sub_tab_2:
+                renderizar_visor_y_editor_personal(PESTANA_PERSONAL_AGREGADAS, "bd_agregadas")
+            with sub_tab_3:
+                renderizar_visor_y_editor_personal(PESTANA_PERSONAL_VAC_JUB, "bd_vac_jub")
+
+        with tab_bd_novedades:
+            df_nov_bd = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
+            st.markdown('<div class="neon-card">', unsafe_allow_html=True)
+
+            if df_nov_bd.empty:
+                st.info(
+                    f"La pestaña **`{PESTANA_NOVEDADES}`** aún no tiene registros cargados. "
+                    "Puedes registrarlos desde el módulo **🩺 Permisos, Incapacidades, Licencias y Vacaciones**."
+                )
+            else:
+                fn1, fn2, fn3, fn4, fn5 = st.columns([2, 1, 1, 1, 1])
+                busq_nov = fn1.text_input(
+                    "🔎 Buscar por Cédula, Nombre, Apellido, Posic. o ID:",
+                    key="nov_bd_busq",
+                ).strip().upper()
+
+                tipos_disp = ["TODOS"] + sorted([str(x).strip() for x in df_nov_bd["TIPO_NOVEDAD"].unique() if str(x).strip() != ""])
+                f_nov_tipo = fn2.selectbox("Tipo de Novedad:", tipos_disp, key="nov_bd_tipo")
+
+                cens_disp = ["TODOS"] + sorted([str(x).strip() for x in df_nov_bd["ASIGNADO_CENTRO"].unique() if str(x).strip() != ""])
+                f_nov_cen = fn3.selectbox("Centro:", cens_disp, key="nov_bd_cen")
+
+                ests_disp = ["TODOS"] + sorted([str(x).strip() for x in df_nov_bd["ESTADO_TRAMITE"].unique() if str(x).strip() != ""])
+                f_nov_est = fn4.selectbox("Estado Trámite:", ests_disp, key="nov_bd_est")
+
+                imps_disp = ["TODOS"] + sorted([str(x).strip() for x in df_nov_bd["IMPACTO_OPERATIVO"].unique() if str(x).strip() != ""])
+                f_nov_imp = fn5.selectbox("Impacto Operativo:", imps_disp, key="nov_bd_imp")
+
+                df_nov_filt = df_nov_bd.copy()
+                if busq_nov:
+                    mask_n = (
+                        df_nov_filt["CEDULA"].str.upper().str.contains(busq_nov, na=False, regex=False)
+                        | df_nov_filt["NOMBRE"].str.upper().str.contains(busq_nov, na=False, regex=False)
+                        | df_nov_filt["APELLIDO"].str.upper().str.contains(busq_nov, na=False, regex=False)
+                        | df_nov_filt["POSIC"].str.upper().str.contains(busq_nov, na=False, regex=False)
+                        | df_nov_filt["ID_NOVEDAD"].str.upper().str.contains(busq_nov, na=False, regex=False)
+                    )
+                    df_nov_filt = df_nov_filt[mask_n]
+                if f_nov_tipo != "TODOS":
+                    df_nov_filt = df_nov_filt[df_nov_filt["TIPO_NOVEDAD"].astype(str).str.strip() == f_nov_tipo]
+                if f_nov_cen != "TODOS":
+                    df_nov_filt = df_nov_filt[df_nov_filt["ASIGNADO_CENTRO"].astype(str).str.strip() == f_nov_cen]
+                if f_nov_est != "TODOS":
+                    df_nov_filt = df_nov_filt[df_nov_filt["ESTADO_TRAMITE"].astype(str).str.strip() == f_nov_est]
+                if f_nov_imp != "TODOS":
+                    df_nov_filt = df_nov_filt[df_nov_filt["IMPACTO_OPERATIVO"].astype(str).str.strip() == f_nov_imp]
+
+                cn_info, cn_dl = st.columns([3.5, 1.5])
+                cn_info.markdown(
+                    f"**Pestaña:** `{PESTANA_NOVEDADES}` · **Consulta filtrada:** `{len(df_nov_filt)}` de `{len(df_nov_bd)}` registros (27 columnas)"
+                )
+                cn_dl.download_button(
+                    label=f"📥 Descargar Consulta ({len(df_nov_filt)} reg.)",
+                    data=convertir_df_a_excel(df_nov_filt, "Novedades_RRHH"),
+                    file_name=f"Consulta_Novedades_RRHH_{hoy_pa.strftime('%Y%m%d')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                    disabled=df_nov_filt.empty,
+                    key="nov_bd_dl",
+                )
+
+                st.dataframe(df_nov_filt, use_container_width=True, height=520)
+
+            st.markdown("</div>", unsafe_allow_html=True)
+
         with tab_bd_sanciones:
             df_san_bd = leer_pestana_df(PESTANA_SANCIONES, COLUMNAS_SANCIONES)
             st.markdown('<div class="neon-card">', unsafe_allow_html=True)
-    
+
             if df_san_bd.empty:
                 st.info(
                     f"La pestaña **`{PESTANA_SANCIONES}`** aún no tiene registros cargados. "
@@ -5052,19 +5124,19 @@ else:
                     "🔎 Buscar por Cédula, Nombre, Apellido, Posic., ID o Resolución:",
                     key="san_bd_busq",
                 ).strip().upper()
-    
+
                 cats_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["CATEGORIA_DOC"].unique() if str(x).strip() != ""])
                 f_san_cat = fs2.selectbox("Categoría:", cats_s_disp, key="san_bd_cat")
-    
+
                 grav_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["GRAVEDAD"].unique() if str(x).strip() != ""])
                 f_san_grav = fs3.selectbox("Gravedad:", grav_s_disp, key="san_bd_grav")
-    
+
                 cen_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["ASIGNADO_CENTRO"].unique() if str(x).strip() != ""])
                 f_san_cen = fs4.selectbox("Centro:", cen_s_disp, key="san_bd_cen")
-    
+
                 est_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["ESTADO_EXPEDIENTE"].unique() if str(x).strip() != ""])
                 f_san_est = fs5.selectbox("Estado:", est_s_disp, key="san_bd_est")
-    
+
                 df_san_filt = df_san_bd.copy()
                 if busq_san:
                     mask_s = (
@@ -5084,7 +5156,7 @@ else:
                     df_san_filt = df_san_filt[df_san_filt["ASIGNADO_CENTRO"].astype(str).str.strip() == f_san_cen]
                 if f_san_est != "TODOS":
                     df_san_filt = df_san_filt[df_san_filt["ESTADO_EXPEDIENTE"].astype(str).str.strip() == f_san_est]
-    
+
                 cs_info, cs_dl = st.columns([3.5, 1.5])
                 cs_info.markdown(
                     f"**Pestaña:** `{PESTANA_SANCIONES}` · **Consulta filtrada:** `{len(df_san_filt)}` de `{len(df_san_bd)}` registros (24 columnas)"
@@ -5098,7 +5170,7 @@ else:
                     disabled=df_san_filt.empty,
                     key="san_bd_dl",
                 )
-    
+
                 st.dataframe(
                     df_san_filt,
                     use_container_width=True,
@@ -5107,26 +5179,26 @@ else:
                         "ENLACE_DOCUMENTO_DRIVE": st.column_config.LinkColumn("Documento Drive", display_text="📎 Abrir respaldo")
                     },
                 )
-    
+
             st.markdown("</div>", unsafe_allow_html=True)
-    
+
         with tab_bd_control_15d:
             df_nov_c15 = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
             df_san_c15 = leer_pestana_df(PESTANA_SANCIONES, COLUMNAS_SANCIONES)
-    
+
             st.markdown('<div class="neon-card">', unsafe_allow_html=True)
             st.info(
                 "⚠️ **NOTIFICACIÓN DE CONTROL LEGAL (15 DÍAS PERMISO):** "
                 "Unidades con **10–14 días** entran en alerta preventiva; **≥15 días** requieren revisión de RR. HH."
             )
-    
+
             c15_1, c15_2, c15_3, c15_4 = st.columns([1.2, 1.2, 1.2, 1.4])
             periodo_15d = c15_1.selectbox(
                 "Rango de Fecha / Período:",
                 ["Año actual", "Últimos 6 meses", "Últimos 12 meses", "Todo el historial"],
                 key="c15_periodo",
             )
-    
+
             if centro_fijo_sesion:
                 centro_15d = c15_2.selectbox(
                     "Centro:",
@@ -5140,7 +5212,7 @@ else:
                     ["TODOS"] + lista_centros_8,
                     key="c15_centro",
                 )
-    
+
             alerta_15d = c15_3.selectbox(
                 "Filtrar por Alerta:",
                 ["TODAS", "EXCEDIDO / EN TOPE", "POR VENCER", "DENTRO DE LEY"],
@@ -5150,7 +5222,7 @@ else:
                 "Buscar unidad (Cédula, Nombre, Posición):",
                 key="c15_busq",
             ).strip().upper()
-    
+
             f_desde_15d = None
             if periodo_15d == "Año actual":
                 f_desde_15d = date(hoy_pa.year, 1, 1)
@@ -5158,7 +5230,7 @@ else:
                 f_desde_15d = hoy_pa - timedelta(days=183)
             elif periodo_15d == "Últimos 12 meses":
                 f_desde_15d = hoy_pa - timedelta(days=365)
-    
+
             df_res_15d = construir_cuadro_estadistico_15d(
                 df_nov=df_nov_c15,
                 df_san=df_san_c15,
@@ -5166,7 +5238,7 @@ else:
                 fecha_hasta=hoy_pa,
                 centro_filtro=centro_15d,
             )
-    
+
             if df_res_15d.empty:
                 st.info("No hay permisos, incapacidades ni arrestos acumulados para el período y centro seleccionados.")
             else:
@@ -5182,19 +5254,19 @@ else:
                         | df_vis_15d["CÉDULA"].str.upper().str.contains(busq_15d, na=False, regex=False)
                     )
                     df_vis_15d = df_vis_15d[m15]
-    
+
                 tot_perm_d = int(df_vis_15d["DÍAS PERMISO (ACUM.)"].sum())
                 cnt_exced = int(df_vis_15d["ALERTA 15D"].str.contains("EXCEDIDO", na=False).sum())
                 cnt_por_v = int(df_vis_15d["ALERTA 15D"].str.contains("POR VENCER", na=False).sum())
                 tot_arr_casos = int(df_vis_15d["ARRESTOS (CASOS / DÍAS)"].apply(lambda x: int(str(x).split("/")[0].strip())).sum())
                 tot_arr_dias = int(df_vis_15d["ARRESTOS (CASOS / DÍAS)"].apply(lambda x: int(str(x).split("/")[1].strip())).sum())
-    
+
                 k15_1, k15_2, k15_3, k15_4 = st.columns(4)
                 k15_1.metric("Total Días Permiso", f"{tot_perm_d:,}")
                 k15_2.metric("Excedidos / Tope (≥15d)", f"{cnt_exced}")
                 k15_3.metric("Por Vencer (10-14d)", f"{cnt_por_v}")
                 k15_4.metric("Arrestos (Casos / Días)", f"{tot_arr_casos} / {tot_arr_dias}")
-    
+
                 c15_dl1, c15_dl2 = st.columns([3.5, 1.5])
                 c15_dl1.markdown(f"**Unidades listadas:** `{len(df_vis_15d)}` · **Alcance:** `{centro_fijo_sesion or centro_15d}`")
                 c15_dl2.download_button(
@@ -5205,9 +5277,9 @@ else:
                     use_container_width=True,
                     key="dl_c15_xlsx",
                 )
-    
+
                 st.dataframe(df_vis_15d, use_container_width=True, hide_index=True, height=440)
-    
+
             st.markdown("</div>", unsafe_allow_html=True)
         
     # ==========================================
