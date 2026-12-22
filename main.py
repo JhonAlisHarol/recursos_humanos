@@ -3617,7 +3617,7 @@ else:
         col_pt1, col_pt2 = st.columns([5, 1])
         with col_pt1:
             st.markdown(
-                "<h1 style='color: #00d4ff; text-shadow: 0 0 12px #00d4ff;'>📋 PARTE DIARIO DE PERSONAL Y CONTROL DE GUARDIA</h1>",
+                "<h1 style='color: #00d4ff; text-shadow: 0 0 12px #00d4ff;'>📋 PARTE DIARIO DE PERSONAL Y CONTROL DE TURNO</h1>",
                 unsafe_allow_html=True,
             )
         with col_pt2:
