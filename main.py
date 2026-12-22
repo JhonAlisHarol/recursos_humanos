@@ -815,8 +815,32 @@ def sincronizar_novedad_en_parte_diario(cedula, posic, fecha_inicio, fecha_fin, 
         st.cache_data.clear()
     return actualizadas
 
+def obtener_centro_restringido_sesion():
+    rol = str(st.session_state.get("rol_usuario", "INVITADO")).strip().upper()
+    if rol == "ADMINISTRADOR":
+        return None
+    usr = str(st.session_state.get("usuario_actual", "")).strip().upper()
+    cen = CENTRO_POR_USUARIO.get(usr)
+    if not cen:
+        return None
+    return DASH_MAPA_CENTROS.get(_dash_norm_txt(cen), _dash_norm_txt(cen).replace("/", ""))
+
+def filtrar_df_por_centro_sesion(df, col_centro="ASIGNADO_CENTRO", es_jpt=False):
+    centro_fijo = obtener_centro_restringido_sesion()
+    if not centro_fijo or df is None or df.empty:
+        return df
+    if es_jpt:
+        centros_s = df.apply(_resolver_centro_dashboard, axis=1)
+        return df[centros_s == centro_fijo].copy()
+    if col_centro in df.columns:
+        centros_s = df[col_centro].apply(
+            lambda x: DASH_MAPA_CENTROS.get(_dash_norm_txt(x), _dash_norm_txt(x).replace("/", ""))
+        )
+        return df[centros_s == centro_fijo].copy()
+    return df
+
 @st.cache_data(ttl=60)
-def leer_parte_diario_df():
+def _leer_parte_diario_df_raw():
     try:
         ws = obtener_o_crear_worksheet(PESTANA_PARTE_DIARIO, COLUMNAS_PARTE_DIARIO)
         valores = ws.get_all_values()
@@ -844,6 +868,13 @@ def leer_parte_diario_df():
     except Exception as e:
         st.error(f"❌ Error al leer `{PESTANA_PARTE_DIARIO}`: {e}")
         return pd.DataFrame(columns=COLUMNAS_PARTE_DIARIO)
+
+def leer_parte_diario_df():
+    df = _leer_parte_diario_df_raw()
+    return filtrar_df_por_centro_sesion(df, col_centro="CENTRO")
+
+leer_parte_diario_df.clear = _leer_parte_diario_df_raw.clear
+
 
 def guardar_lote_parte_diario(filas_nuevas):
     if not filas_nuevas:
@@ -2289,7 +2320,7 @@ def enviar_mensaje_chat(usuario, prioridad, mensaje, timestamp_str):
     leer_chat_df.clear()
 
 @st.cache_data(ttl=60)
-def leer_pestana_df(nombre_pestana, columnas_esperadas):
+def _leer_pestana_df_raw(nombre_pestana, columnas_esperadas):
     try:
         ws = obtener_o_crear_worksheet(nombre_pestana, columnas_esperadas)
         valores = ws.get_all_values()
@@ -2334,11 +2365,16 @@ def leer_pestana_df(nombre_pestana, columnas_esperadas):
                 if d_rest != "":
                     df.loc[idx_r, "DIAS_RESTANTES"] = d_rest
                 df.loc[idx_r, "ALERTA_REINTEGRO"] = d_alerta
+            return df
+        except Exception as e:
+            st.error(f"❌ Error al leer la pestaña `{nombre_pestana}`: {e}")
+            return pd.DataFrame(columns=columnas_esperadas)
 
-        return df
-    except Exception as e:
-        st.error(f"❌ Error al leer la pestaña `{nombre_pestana}`: {e}")
-        return pd.DataFrame(columns=columnas_esperadas)
+def leer_pestana_df(nombre_pestana, columnas_esperadas):
+    df = _leer_pestana_df_raw(nombre_pestana, columnas_esperadas)
+    return filtrar_df_por_centro_sesion(df, col_centro="ASIGNADO_CENTRO", es_jpt=(nombre_pestana == PESTANA_JUB_PRES_TRAS))
+
+leer_pestana_df.clear = _leer_pestana_df_raw.clear
 
 def mover_unidad_entre_pestanas(
     pestana_origen,
@@ -2663,8 +2699,10 @@ else:
         "CABO 2º", "AGENTE", "MNJ",
     ]
     lista_estamentos = ["SELECCIONAR", "P.N", "SENAFRONT", "SENAN", "MINSEG", "MNJ"]
-    lista_centros = ["SELECCIONAR", "CON", "CORCOL", "COMCH", "COMDA", "COMAR", "COMSAM", "COMCHEP", "CEVIBO"]
-    lista_centros_8 = ["CON", "CORCOL", "COMCH", "COMDA", "COMAR", "COMSAM", "COMCHEP", "CEVIBO"]
+    centro_fijo_sesion = obtener_centro_restringido_sesion()
+    lista_centros = [centro_fijo_sesion] if centro_fijo_sesion else ["SELECCIONAR", "CON", "CORCOL", "COMCH", "COMDA", "COMAR", "COMSAM", "COMCHEP", "CEVIBO"]
+    lista_centros_8 = [centro_fijo_sesion] if centro_fijo_sesion else ["CON", "CORCOL", "COMCH", "COMDA", "COMAR", "COMSAM", "COMCHEP", "CEVIBO"]
+
     lista_departamentos = [
         "SELECCIONAR", "DIRECCION", "SUPERVISORA ADM", "PLANEAMIENTO",
         "COOR. TECNOLOGICO", "OPERACIONES", "ESTADISTICA", "RECURSOS HUMANOS",
@@ -2809,15 +2847,26 @@ else:
             "(ítem exclusivo: `VACACION POR JUBILACION`)."
         )
 
+        dash_centros_disp = [centro_fijo_sesion] if centro_fijo_sesion else DASH_CENTROS_OFICIALES
+
         cf1, cf2 = st.columns(2)
         with cf1:
-            centros_sel_dash = st.multiselect(
-                "🏢 Filtrar por Centro:",
-                options=DASH_CENTROS_OFICIALES,
-                default=[],
-                placeholder="Todos los centros (clic para elegir)...",
-                key="dash_exec_centros",
-            )
+            if centro_fijo_sesion:
+                centros_sel_dash = st.multiselect(
+                    "🏢 Centro Asignado:",
+                    options=dash_centros_disp,
+                    default=dash_centros_disp,
+                    disabled=True,
+                    key="dash_exec_centros_lock",
+                )
+            else:
+                centros_sel_dash = st.multiselect(
+                    "🏢 Filtrar por Centro:",
+                    options=dash_centros_disp,
+                    default=[],
+                    placeholder="Todos los centros (clic para elegir)...",
+                    key="dash_exec_centros",
+                )
         with cf2:
             estamentos_sel_dash = st.multiselect(
                 "🛡️ Filtrar por Estamento:",
@@ -2827,7 +2876,7 @@ else:
                 key="dash_exec_estamentos",
             )
 
-        centros_activos = centros_sel_dash if centros_sel_dash else DASH_CENTROS_OFICIALES
+        centros_activos = centros_sel_dash if centros_sel_dash else dash_centros_disp
         estamentos_activos = estamentos_sel_dash if estamentos_sel_dash else DASH_ESTAMENTOS_OFICIALES
 
         df_dash_f = df_dash_base[
