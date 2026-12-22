@@ -5125,7 +5125,7 @@ else:
 
             st.markdown("</div>", unsafe_allow_html=True)
 
-            with tab_bd_sanciones:
+    with tab_bd_sanciones:
         df_san_bd = leer_pestana_df(PESTANA_SANCIONES, COLUMNAS_SANCIONES)
         st.markdown('<div class="neon-card">', unsafe_allow_html=True)
 
