@@ -1531,7 +1531,666 @@ def generar_pdf_parte_diario_ejecutivo(
     doc.build(elems)
     buf.seek(0)
     return buf.getvalue()
+    
+def obtener_encargado_centro(df_maestro_c, centro_sel):
+    cen_u = DASH_MAPA_CENTROS.get(
+        _dash_norm_txt(centro_sel),
+        _dash_norm_txt(centro_sel).replace("/", ""),
+    )
+    fallback = f"ENCARGADO(A) DE CENTRO — {cen_u}"
+    if df_maestro_c is None or df_maestro_c.empty:
+        return fallback
 
+    sub = df_maestro_c.copy()
+    if "_CEN_8" in sub.columns:
+        sub = sub[sub["_CEN_8"] == cen_u]
+    elif "ASIGNADO_CENTRO" in sub.columns:
+        sub = sub[
+            sub["ASIGNADO_CENTRO"].apply(
+                lambda x: DASH_MAPA_CENTROS.get(_dash_norm_txt(x), _dash_norm_txt(x).replace("/", ""))
+            ) == cen_u
+        ]
+    if sub.empty:
+        return fallback
+
+    cols_busqueda = [
+        c for c in ("CARGO", "FUNCION", "DEPARTAMENTO", "OBSERVACION", "RANGO")
+        if c in sub.columns
+    ]
+    prioridades = ("ENCARGAD", "COORDINAD", "JEFE DE CENTRO", "DIRECTOR", "SUBJEFE")
+
+    fila_match = None
+    if cols_busqueda:
+        texto_row = (
+            sub[cols_busqueda]
+            .fillna("")
+            .astype(str)
+            .agg(" ".join, axis=1)
+            .apply(lambda t: _dash_sin_tildes(_dash_norm_txt(t)))
+        )
+        for pref in prioridades:
+            hits = sub[texto_row.str.contains(pref, na=False)]
+            if not hits.empty:
+                fila_match = hits.iloc[0]
+                break
+
+    if fila_match is None:
+        return fallback
+
+    pos = limpiar_valor(fila_match.get("POSIC", ""))
+    rango = limpiar_valor(fila_match.get("RANGO", ""))
+    nom = limpiar_valor(fila_match.get("NOMBRE", ""))
+    ape = limpiar_valor(fila_match.get("APELLIDO", ""))
+    nombre_completo = " ".join(p for p in (pos, rango, nom, ape) if p).strip()
+    return f"ENCARGADO(A) {cen_u}: {nombre_completo}" if nombre_completo else fallback
+
+def generar_excel_parte_formato_centro(
+    centro_sel,
+    fecha_corte_str,
+    df_maestro_c,
+    df_dia_c,
+    df_nov_c,
+    df_jpt_c=None,
+):
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+
+    cen_u = DASH_MAPA_CENTROS.get(_dash_norm_txt(centro_sel), _dash_norm_txt(centro_sel))
+    fecha_dt = parsear_fecha_simple(fecha_corte_str) or hoy_pa
+
+    est_cols = ["PNP", "SENAFRONT", "SENAN", "MNJ", "MINSEG"]
+    hdr_est_num = ["PN", "FRONT", "SENAN", "MNJ", "MINSEG"]
+    hdr_est_det = ["P.N", "FRONT", "SENAN", "MNJ", "MINSEG"]
+
+    m_sub = (
+        df_maestro_c[df_maestro_c["_CEN_8"] == cen_u].copy()
+        if df_maestro_c is not None and not df_maestro_c.empty and "_CEN_8" in df_maestro_c.columns
+        else pd.DataFrame()
+    )
+    p_sub = (
+        df_dia_c[df_dia_c["_CENTRO_UP"] == cen_u].copy()
+        if df_dia_c is not None and not df_dia_c.empty and "_CENTRO_UP" in df_dia_c.columns
+        else pd.DataFrame()
+    )
+
+    def _norm_est(v):
+        raw = _dash_norm_txt(v)
+        return DASH_MAPA_ESTAMENTOS.get(raw, raw)
+
+    ef_est = {k: 0 for k in est_cols}
+    if not m_sub.empty and "ESTAMENTO" in m_sub.columns:
+        s_est_m = m_sub["ESTAMENTO"].apply(_norm_est)
+        for k in est_cols:
+            ef_est[k] = int((s_est_m == k).sum())
+
+    pr_est = {k: 0 for k in est_cols}
+    if not p_sub.empty:
+        mask_pr = p_sub["ASISTENCIA_TURNO"].apply(_dash_norm_txt) == "PRESENTE"
+        s_est_p = p_sub.loc[mask_pr, "ESTAMENTO"].apply(_norm_est)
+        for k in est_cols:
+            pr_est[k] = int((s_est_p == k).sum())
+
+    estatus_filas = [
+        (1, "VAC. JUBILACION"),
+        (2, "VAC. POR P. MEDICA"),
+        (3, "VAC. NORMALES"),
+        (3, "PRUEBA DE POLIGRAFO"),
+        (4, "BAJO INVESTIGACION"),
+        (5, "FRANCO GRUPO"),
+        (6, "AMANECIDOS"),
+        (8, "PERMISO"),
+        (9, "INCAPACITADO"),
+        (10, "LICENCIA"),
+        (11, "COMISION"),
+        (12, "CITA MÉDICA"),
+    ]
+    conteo_est = {est: {k: 0 for k in est_cols} for _, est in estatus_filas}
+    faltos_por_cat = {est: [] for _, est in estatus_filas}
+    vistos = set()
+
+    # 1) Vacaciones por jubilación desde hoja JPT
+    if df_jpt_c is not None and not df_jpt_c.empty and "ESTADO_STATUS" in df_jpt_c.columns:
+        st_j = df_jpt_c["ESTADO_STATUS"].apply(lambda x: _dash_sin_tildes(_dash_norm_txt(x)))
+        c_j = df_jpt_c.apply(_resolver_centro_dashboard, axis=1)
+        sub_j = df_jpt_c[st_j.str.contains(r"VACACION.*JUBIL", regex=True, na=False) & (c_j == cen_u)]
+        for _, rj in sub_j.iterrows():
+            ced = limpiar_valor(rj.get("CEDULA", ""))
+            pos = limpiar_valor(rj.get("POSIC", ""))
+            clave = ced or pos or f"{rj.get('NOMBRE','')}_{rj.get('APELLIDO','')}"
+            est_n = _norm_est(rj.get("ESTAMENTO", ""))
+            if clave not in vistos and est_n in est_cols:
+                vistos.add(clave)
+                conteo_est["VAC. JUBILACION"][est_n] += 1
+                faltos_por_cat["VAC. JUBILACION"].append({
+                    "CENTRO": cen_u, "RANGO": rj.get("RANGO", ""), "POS": pos,
+                    "NOMBRE": rj.get("NOMBRE", ""), "APELLIDO": rj.get("APELLIDO", ""),
+                    "INSTITUCION": est_n,
+                })
+
+    # 2) Novedades vigentes en la fecha de corte
+    if df_nov_c is not None and not df_nov_c.empty:
+        for _, rn in df_nov_c.iterrows():
+            if limpiar_valor(rn.get("ESTADO_TRAMITE", "")) not in ("VIGENTE", "PRORROGADO"):
+                continue
+            cen_n = DASH_MAPA_CENTROS.get(_dash_norm_txt(rn.get("ASIGNADO_CENTRO", "")), _dash_norm_txt(rn.get("ASIGNADO_CENTRO", "")))
+            if cen_n != cen_u:
+                continue
+            fi = parsear_fecha_simple(rn.get("FECHA_INICIO", ""))
+            ff = parsear_fecha_simple(rn.get("FECHA_FIN", ""))
+            if not (fi and ff and fi <= fecha_dt <= ff):
+                continue
+            ced = limpiar_valor(rn.get("CEDULA", ""))
+            pos = limpiar_valor(rn.get("POSIC", ""))
+            clave = ced or pos or f"{rn.get('NOMBRE','')}_{rn.get('APELLIDO','')}"
+            tipo_n = limpiar_valor(rn.get("TIPO_NOVEDAD", ""))
+            sub_n = limpiar_valor(rn.get("SUBTIPO_MOTIVO", ""))
+            if tipo_n == "VACACIONES":
+                cat_n = "VAC. POR P. MEDICA" if ("PRESCRI" in sub_n or "MEDICA" in sub_n or "MÉDICA" in sub_n) else "VAC. NORMALES"
+            elif "INCAPAC" in tipo_n:
+                cat_n = "INCAPACITADO"
+            elif "LICENCIA" in tipo_n:
+                cat_n = "LICENCIA"
+            elif "COMIS" in tipo_n:
+                cat_n = "COMISION"
+            elif "ATM" in tipo_n or "CITA" in tipo_n or "ATENCI" in tipo_n:
+                cat_n = "CITA MÉDICA"
+            else:
+                cat_n = "PERMISO"
+            est_n = _norm_est(rn.get("ESTAMENTO", ""))
+            if clave not in vistos and est_n in est_cols:
+                vistos.add(clave)
+                conteo_est[cat_n][est_n] += 1
+                faltos_por_cat[cat_n].append({
+                    "CENTRO": cen_u, "RANGO": rn.get("RANGO", ""), "POS": pos,
+                    "NOMBRE": rn.get("NOMBRE", ""), "APELLIDO": rn.get("APELLIDO", ""),
+                    "INSTITUCION": est_n,
+                })
+
+    # 3) Faltos del Parte_Diario_Personal no incluidos aún
+    if not p_sub.empty:
+        sub_f = p_sub[p_sub["ASISTENCIA_TURNO"].apply(_dash_norm_txt) == "FALTO"]
+        for _, rf in sub_f.iterrows():
+            ced = limpiar_valor(rf.get("CEDULA", ""))
+            pos = limpiar_valor(rf.get("POSIC", ""))
+            clave = ced or pos or f"{rf.get('NOMBRE','')}_{rf.get('APELLIDO','')}"
+            if clave in vistos:
+                continue
+            mot = limpiar_valor(rf.get("MOTIVO_FALTA", ""))
+            if "PRESCRI" in mot:
+                cat_n = "VAC. POR P. MEDICA"
+            elif "VAC" in mot:
+                cat_n = "VAC. NORMALES"
+            elif "INCAP" in mot:
+                cat_n = "INCAPACITADO"
+            elif "LIC" in mot:
+                cat_n = "LICENCIA"
+            elif "COMIS" in mot:
+                cat_n = "COMISION"
+            elif "ATM" in mot or "CITA" in mot:
+                cat_n = "CITA MÉDICA"
+            else:
+                cat_n = "PERMISO"
+            est_n = _norm_est(rf.get("ESTAMENTO", ""))
+            if est_n in est_cols:
+                vistos.add(clave)
+                conteo_est[cat_n][est_n] += 1
+                faltos_por_cat[cat_n].append({
+                    "CENTRO": cen_u, "RANGO": rf.get("RANGO", ""), "POS": pos,
+                    "NOMBRE": rf.get("NOMBRE", ""), "APELLIDO": rf.get("APELLIDO", ""),
+                    "INSTITUCION": est_n,
+                })
+
+    encargado_txt = obtener_encargado_centro(m_sub if not m_sub.empty else df_maestro_c, cen_u)
+
+    wb = openpyxl.Workbook()
+    navy = PatternFill("solid", fgColor="0E284A")
+    sub_hdr = PatternFill("solid", fgColor="1C3F6E")
+    soft_hdr = PatternFill("solid", fgColor="DCE6F1")
+    tot_fill = PatternFill("solid", fgColor="DBEAFE")
+    thin = Side(style="thin", color="808080")
+    bdr = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    # HOJA 1: PARTE NUMERICO
+    ws1 = wb.active
+    ws1.title = "PARTE NUMERICO"
+    for r_idx, txt in [
+        (6, "MINISTERIO DE SEGURIDAD PÚBLICA"),
+        (7, "CENTRO DE OPERACIÓN NACIONAL - CON"),
+        (8, f"PARTE DE UNIDADES DEL {cen_u}"),
+    ]:
+        ws1.merge_cells(start_row=r_idx, start_column=1, end_row=r_idx, end_column=9)
+        c = ws1.cell(r_idx, 1, txt)
+        c.font = Font(name="Calibri", size=12, bold=True)
+        c.alignment = Alignment(horizontal="center", vertical="center")
+    ws1.merge_cells("A9:I9")
+    c9 = ws1.cell(9, 1, fecha_dt)
+    c9.number_format = "YYYY-MM-DD"
+    c9.font = Font(name="Calibri", size=11, bold=True)
+    c9.alignment = Alignment(horizontal="center", vertical="center")
+
+    fila_hdr_1 = [cen_u] + hdr_est_num + ["TOTAL"]
+    for c_i, val in enumerate(fila_hdr_1, start=2):
+        cell = ws1.cell(12, c_i, val)
+        cell.fill = navy
+        cell.font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = bdr
+
+    for offset, (lbl, es_formula_faltos) in enumerate([
+        ("EFECTIVO", False),
+        ("PRESENTE", False),
+        ("FALTOS", True),
+    ]):
+        rr = 13 + offset
+        cb = ws1.cell(rr, 2, lbl)
+        cb.fill = soft_hdr
+        cb.font = Font(name="Calibri", size=10, bold=True)
+        cb.border = bdr
+        for i_e, k_e in enumerate(est_cols):
+            col_i = 3 + i_e
+            col_l = openpyxl.utils.get_column_letter(col_i)
+            val = f"={col_l}13-{col_l}14" if es_formula_faltos else (ef_est[k_e] if offset == 0 else pr_est[k_e])
+            cc = ws1.cell(rr, col_i, val)
+            cc.alignment = Alignment(horizontal="center", vertical="center")
+            cc.border = bdr
+        ct = ws1.cell(rr, 8, f"=SUM(C{rr}:G{rr})")
+        ct.font = Font(name="Calibri", size=10, bold=True)
+        ct.alignment = Alignment(horizontal="center", vertical="center")
+        ct.border = bdr
+
+    ws1.merge_cells("A19:A20")
+    ws1.merge_cells("B19:B20")
+    ws1.merge_cells("C19:G19")
+    ws1.merge_cells("H19:H20")
+    for r_m, c_m, txt in [(19, 1, "N°"), (19, 2, "ESTATUS"), (19, 3, cen_u), (19, 8, "TOTAL")]:
+        cm = ws1.cell(r_m, c_m, txt)
+        cm.fill = sub_hdr
+        cm.font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+        cm.alignment = Alignment(horizontal="center", vertical="center")
+        cm.border = bdr
+    for i_e, lbl_e in enumerate(hdr_est_det):
+        ce = ws1.cell(20, 3 + i_e, lbl_e)
+        ce.fill = sub_hdr
+        ce.font = Font(name="Calibri", size=9, bold=True, color="FFFFFF")
+        ce.alignment = Alignment(horizontal="center", vertical="center")
+        ce.border = bdr
+
+    for idx_s, (num_s, est_s) in enumerate(estatus_filas):
+        rr = 21 + idx_s
+        ws1.cell(rr, 1, num_s).alignment = Alignment(horizontal="center")
+        ws1.cell(rr, 2, est_s)
+        for i_e, k_e in enumerate(est_cols):
+            cell_v = ws1.cell(rr, 3 + i_e, conteo_est[est_s][k_e])
+            cell_v.alignment = Alignment(horizontal="center")
+            cell_v.border = bdr
+        ws1.cell(rr, 1).border = bdr
+        ws1.cell(rr, 2).border = bdr
+        ct_row = ws1.cell(rr, 8, f"=SUM(C{rr}:G{rr})")
+        ct_row.alignment = Alignment(horizontal="center")
+        ct_row.border = bdr
+
+    rr_tot = 21 + len(estatus_filas)
+    ws1.merge_cells(f"A{rr_tot}:B{rr_tot}")
+    ws1.cell(rr_tot, 1, "TOTAL").font = Font(bold=True)
+    for col_i in range(3, 9):
+        col_l = openpyxl.utils.get_column_letter(col_i)
+        ctot = ws1.cell(rr_tot, col_i, f"=SUM({col_l}21:{col_l}{rr_tot - 1})")
+        ctot.font = Font(bold=True)
+        ctot.fill = tot_fill
+        ctot.border = bdr
+        ctot.alignment = Alignment(horizontal="center")
+
+    rr_firma = rr_tot + 3
+    ws1.merge_cells(f"A{rr_firma}:H{rr_firma}")
+    ws1.cell(rr_firma, 1, "________________________________________").alignment = Alignment(horizontal="center")
+    ws1.merge_cells(f"A{rr_firma + 1}:H{rr_firma + 1}")
+    cf1 = ws1.cell(rr_firma + 1, 1, encargado_txt)
+    cf1.font = Font(name="Calibri", size=10, bold=True)
+    cf1.alignment = Alignment(horizontal="center")
+
+    # HOJA 2: P DE FUNCIONES
+    ws2 = wb.create_sheet("P DE FUNCIONES")
+    ws2.merge_cells("A4:V4")
+    ws2["A4"] = "CENTRO DE OPERACIÓN NACIONAL"
+    ws2["A4"].font = Font(bold=True, size=12)
+    ws2.merge_cells("A5:V5")
+    ws2["A5"] = f"{cen_u}- PARTE DIARIO DE SERVICIO"
+    ws2["A5"].font = Font(bold=True, size=11)
+    ws2.merge_cells("A6:V6")
+    ws2["A6"] = f"FECHA DE CORTE: {fecha_dt.strftime('%Y-%m-%d')}"
+    ws2["A6"].font = Font(bold=True, size=10)
+
+    r_p = 8
+    turnos_grp = sorted(p_sub["TURNO"].dropna().unique().tolist()) if not p_sub.empty and "TURNO" in p_sub.columns else ["SIN TURNO"]
+    for t_lbl in turnos_grp:
+        sub_t = p_sub[p_sub["TURNO"] == t_lbl] if not p_sub.empty and "TURNO" in p_sub.columns else pd.DataFrame()
+        n_ef = len(sub_t)
+        n_pr = int((sub_t["ASISTENCIA_TURNO"].apply(_dash_norm_txt) == "PRESENTE").sum()) if not sub_t.empty else 0
+        n_fa = max(0, n_ef - n_pr)
+        ws2.merge_cells(start_row=r_p, start_column=1, end_row=r_p, end_column=10)
+        ws2.cell(r_p, 1, f"TURNO: {t_lbl} | EFECTIVO: {n_ef} | PRESENTES: {n_pr} | FALTOS: {n_fa}").font = Font(bold=True)
+        r_p += 1
+        for ci, htxt in enumerate(["ASIGNACIÓN", "N°", "RANGO", "POSICIÓN", "NOMBRE", "APELLIDO", "ESTADO"], start=1):
+            ch = ws2.cell(r_p, ci, htxt)
+            ch.fill = sub_hdr
+            ch.font = Font(color="FFFFFF", bold=True, size=9)
+            ch.border = bdr
+        r_p += 1
+        if not sub_t.empty:
+            for idx_u, (_, ru) in enumerate(sub_t.iterrows(), start=1):
+                for ci, vu in enumerate([
+                    ru.get("DEPARTAMENTO", ""), idx_u, ru.get("RANGO", ""),
+                    ru.get("POSIC", ""), ru.get("NOMBRE", ""), ru.get("APELLIDO", ""),
+                    ru.get("ASISTENCIA_TURNO", ""),
+                ], start=1):
+                    ws2.cell(r_p, ci, vu).border = bdr
+                r_p += 1
+        r_p += 1
+
+    r_p += 2
+    ws2.merge_cells(start_row=r_p, start_column=1, end_row=r_p, end_column=10)
+    ws2.cell(r_p, 1, "________________________________________").alignment = Alignment(horizontal="center")
+    ws2.merge_cells(start_row=r_p + 1, start_column=1, end_row=r_p + 1, end_column=10)
+    cf2 = ws2.cell(r_p + 1, 1, encargado_txt)
+    cf2.font = Font(bold=True, size=10)
+    cf2.alignment = Alignment(horizontal="center")
+
+    # HOJA 3: FALTOS DE SERVICIO
+    ws3 = wb.create_sheet("FALTOS DE SERVICIO")
+    for r_idx, txt in [
+        (6, "MINISTERIO DE SEGURIDAD PÚBLICA"),
+        (7, "CENTRO DE OPERACIÓN NACIONAL - CON"),
+        (8, f"PARTE DE UNIDADES FALTOS DEL {cen_u}"),
+    ]:
+        ws3.merge_cells(start_row=r_idx, start_column=2, end_row=r_idx, end_column=9)
+        c3 = ws3.cell(r_idx, 2, txt)
+        c3.font = Font(bold=True, size=11)
+        c3.alignment = Alignment(horizontal="center")
+    ws3.merge_cells("B9:I9")
+    c3f = ws3.cell(9, 2, fecha_dt)
+    c3f.number_format = "YYYY-MM-DD"
+    c3f.alignment = Alignment(horizontal="center")
+
+    r_f = 11
+    for _, est_s in estatus_filas:
+        lista_f = faltos_por_cat.get(est_s, [])
+        if not lista_f:
+            continue
+        ws3.cell(r_f, 1, est_s).font = Font(bold=True)
+        for ci, htxt in enumerate(["N°", "CENTRO", "RANGO", "POS.", "NOMBRE", "APELLIDO", "INSTITUCION"], start=2):
+            ch = ws3.cell(r_f, ci, htxt)
+            ch.fill = soft_hdr
+            ch.font = Font(bold=True, size=9)
+            ch.border = bdr
+        for i_u, u_f in enumerate(lista_f, start=1):
+            rr_u = r_f + i_u
+            for ci, v_f in enumerate([i_u, u_f["CENTRO"], u_f["RANGO"], u_f["POS"], u_f["NOMBRE"], u_f["APELLIDO"], u_f["INSTITUCION"]], start=2):
+                ws3.cell(rr_u, ci, v_f).border = bdr
+        r_f += len(lista_f) + 2
+
+    for ws_cur in (ws1, ws2, ws3):
+        ws_cur.page_setup.orientation = ws_cur.ORIENTATION_LANDSCAPE
+        ws_cur.page_setup.paperSize = ws_cur.PAPERSIZE_LETTER
+
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+def generar_pdf_parte_formato_centro(
+    centro_sel,
+    fecha_corte_str,
+    df_maestro_c,
+    df_dia_c,
+    df_nov_c,
+    df_jpt_c=None,
+    usuario_emite="ADMINISTRADOR",
+    timestamp_str="",
+):
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+
+    cen_u = DASH_MAPA_CENTROS.get(_dash_norm_txt(centro_sel), _dash_norm_txt(centro_sel))
+    fecha_dt = parsear_fecha_simple(fecha_corte_str) or hoy_pa
+    fecha_txt = fecha_dt.strftime("%Y-%m-%d")
+
+    est_cols = ["PNP", "SENAFRONT", "SENAN", "MNJ", "MINSEG"]
+    hdr_est_num = ["PN", "FRONT", "SENAN", "MNJ", "MINSEG"]
+
+    m_sub = (
+        df_maestro_c[df_maestro_c["_CEN_8"] == cen_u].copy()
+        if df_maestro_c is not None and not df_maestro_c.empty and "_CEN_8" in df_maestro_c.columns
+        else pd.DataFrame()
+    )
+    p_sub = (
+        df_dia_c[df_dia_c["_CENTRO_UP"] == cen_u].copy()
+        if df_dia_c is not None and not df_dia_c.empty and "_CENTRO_UP" in df_dia_c.columns
+        else pd.DataFrame()
+    )
+
+    def _norm_est(v):
+        raw = _dash_norm_txt(v)
+        return DASH_MAPA_ESTAMENTOS.get(raw, raw)
+
+    ef_est = {k: 0 for k in est_cols}
+    if not m_sub.empty and "ESTAMENTO" in m_sub.columns:
+        s_est_m = m_sub["ESTAMENTO"].apply(_norm_est)
+        for k in est_cols:
+            ef_est[k] = int((s_est_m == k).sum())
+
+    pr_est = {k: 0 for k in est_cols}
+    if not p_sub.empty:
+        mask_pr = p_sub["ASISTENCIA_TURNO"].apply(_dash_norm_txt) == "PRESENTE"
+        s_est_p = p_sub.loc[mask_pr, "ESTAMENTO"].apply(_norm_est)
+        for k in est_cols:
+            pr_est[k] = int((s_est_p == k).sum())
+
+    estatus_filas = [
+        (1, "VAC. JUBILACION"),
+        (2, "VAC. POR P. MEDICA"),
+        (3, "VAC. NORMALES"),
+        (3, "PRUEBA DE POLIGRAFO"),
+        (4, "BAJO INVESTIGACION"),
+        (5, "FRANCO GRUPO"),
+        (6, "AMANECIDOS"),
+        (8, "PERMISO"),
+        (9, "INCAPACITADO"),
+        (10, "LICENCIA"),
+        (11, "COMISION"),
+        (12, "CITA MÉDICA"),
+    ]
+    conteo_est = {est: {k: 0 for k in est_cols} for _, est in estatus_filas}
+    faltos_por_cat = {est: [] for _, est in estatus_filas}
+    vistos = set()
+
+    if df_jpt_c is not None and not df_jpt_c.empty and "ESTADO_STATUS" in df_jpt_c.columns:
+        st_j = df_jpt_c["ESTADO_STATUS"].apply(lambda x: _dash_sin_tildes(_dash_norm_txt(x)))
+        c_j = df_jpt_c.apply(_resolver_centro_dashboard, axis=1)
+        sub_j = df_jpt_c[st_j.str.contains(r"VACACION.*JUBIL", regex=True, na=False) & (c_j == cen_u)]
+        for _, rj in sub_j.iterrows():
+            ced = limpiar_valor(rj.get("CEDULA", ""))
+            pos = limpiar_valor(rj.get("POSIC", ""))
+            clave = ced or pos or f"{rj.get('NOMBRE','')}_{rj.get('APELLIDO','')}"
+            est_n = _norm_est(rj.get("ESTAMENTO", ""))
+            if clave not in vistos and est_n in est_cols:
+                vistos.add(clave)
+                conteo_est["VAC. JUBILACION"][est_n] += 1
+                faltos_por_cat["VAC. JUBILACION"].append(
+                    (cen_u, limpiar_valor(rj.get("RANGO", "")), pos, limpiar_valor(rj.get("NOMBRE", "")), limpiar_valor(rj.get("APELLIDO", "")), est_n)
+                )
+
+    if df_nov_c is not None and not df_nov_c.empty:
+        for _, rn in df_nov_c.iterrows():
+            if limpiar_valor(rn.get("ESTADO_TRAMITE", "")) not in ("VIGENTE", "PRORROGADO"):
+                continue
+            cen_n = DASH_MAPA_CENTROS.get(_dash_norm_txt(rn.get("ASIGNADO_CENTRO", "")), _dash_norm_txt(rn.get("ASIGNADO_CENTRO", "")))
+            if cen_n != cen_u:
+                continue
+            fi = parsear_fecha_simple(rn.get("FECHA_INICIO", ""))
+            ff = parsear_fecha_simple(rn.get("FECHA_FIN", ""))
+            if not (fi and ff and fi <= fecha_dt <= ff):
+                continue
+            ced = limpiar_valor(rn.get("CEDULA", ""))
+            pos = limpiar_valor(rn.get("POSIC", ""))
+            clave = ced or pos or f"{rn.get('NOMBRE','')}_{rn.get('APELLIDO','')}"
+            tipo_n = limpiar_valor(rn.get("TIPO_NOVEDAD", ""))
+            sub_n = limpiar_valor(rn.get("SUBTIPO_MOTIVO", ""))
+            if tipo_n == "VACACIONES":
+                cat_n = "VAC. POR P. MEDICA" if ("PRESCRI" in sub_n or "MEDICA" in sub_n or "MÉDICA" in sub_n) else "VAC. NORMALES"
+            elif "INCAPAC" in tipo_n:
+                cat_n = "INCAPACITADO"
+            elif "LICENCIA" in tipo_n:
+                cat_n = "LICENCIA"
+            elif "COMIS" in tipo_n:
+                cat_n = "COMISION"
+            elif "ATM" in tipo_n or "CITA" in tipo_n or "ATENCI" in tipo_n:
+                cat_n = "CITA MÉDICA"
+            else:
+                cat_n = "PERMISO"
+            est_n = _norm_est(rn.get("ESTAMENTO", ""))
+            if clave not in vistos and est_n in est_cols:
+                vistos.add(clave)
+                conteo_est[cat_n][est_n] += 1
+                faltos_por_cat[cat_n].append(
+                    (cen_u, limpiar_valor(rn.get("RANGO", "")), pos, limpiar_valor(rn.get("NOMBRE", "")), limpiar_valor(rn.get("APELLIDO", "")), est_n)
+                )
+
+    if not p_sub.empty:
+        sub_f = p_sub[p_sub["ASISTENCIA_TURNO"].apply(_dash_norm_txt) == "FALTO"]
+        for _, rf in sub_f.iterrows():
+            ced = limpiar_valor(rf.get("CEDULA", ""))
+            pos = limpiar_valor(rf.get("POSIC", ""))
+            clave = ced or pos or f"{rf.get('NOMBRE','')}_{rf.get('APELLIDO','')}"
+            if clave in vistos:
+                continue
+            mot = limpiar_valor(rf.get("MOTIVO_FALTA", ""))
+            if "PRESCRI" in mot:
+                cat_n = "VAC. POR P. MEDICA"
+            elif "VAC" in mot:
+                cat_n = "VAC. NORMALES"
+            elif "INCAP" in mot:
+                cat_n = "INCAPACITADO"
+            elif "LIC" in mot:
+                cat_n = "LICENCIA"
+            elif "COMIS" in mot:
+                cat_n = "COMISION"
+            elif "ATM" in mot or "CITA" in mot:
+                cat_n = "CITA MÉDICA"
+            else:
+                cat_n = "PERMISO"
+            est_n = _norm_est(rf.get("ESTAMENTO", ""))
+            if est_n in est_cols:
+                vistos.add(clave)
+                conteo_est[cat_n][est_n] += 1
+                faltos_por_cat[cat_n].append(
+                    (cen_u, limpiar_valor(rf.get("RANGO", "")), pos, limpiar_valor(rf.get("NOMBRE", "")), limpiar_valor(rf.get("APELLIDO", "")), est_n)
+                )
+
+    encargado_txt = obtener_encargado_centro(m_sub if not m_sub.empty else df_maestro_c, cen_u)
+
+    buf = BytesIO()
+    page_w, _ = landscape(letter)
+    margin = 22
+    avail_w = page_w - 2 * margin
+    doc = SimpleDocTemplate(
+        buf, pagesize=landscape(letter), leftMargin=margin, rightMargin=margin, topMargin=18, bottomMargin=18
+    )
+    styles = getSampleStyleSheet()
+    st_t = ParagraphStyle("PT", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=11, alignment=1, textColor=colors.HexColor("#0E284A"), spaceAfter=2)
+    st_sub = ParagraphStyle("PS", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=8.5, alignment=1, textColor=colors.HexColor("#334155"), spaceAfter=6)
+    st_sec = ParagraphStyle("PSEC", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=8.5, textColor=colors.HexColor("#0E284A"), spaceBefore=6, spaceAfter=3)
+    st_ft = ParagraphStyle("PFT", parent=styles["Normal"], fontName="Helvetica", fontSize=6.8, textColor=colors.HexColor("#475569"))
+    st_fl = ParagraphStyle("PFL", parent=styles["Normal"], fontName="Helvetica", fontSize=8.5, alignment=1, spaceBefore=22, spaceAfter=2)
+    st_ftxt = ParagraphStyle("PFTXT", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=8.5, alignment=1, textColor=colors.HexColor("#0E284A"))
+
+    elems = [
+        Paragraph("MINISTERIO DE SEGURIDAD PÚBLICA · CENTRO DE OPERACIÓN NACIONAL - CON", st_t),
+        Paragraph(f"PARTE DE UNIDADES DEL {cen_u} &nbsp;|&nbsp; FECHA CORTE: {fecha_txt}", st_sub),
+        Paragraph("1. PARTE NUMÉRICO", st_sec),
+    ]
+
+    data_res = [
+        [cen_u] + hdr_est_num + ["TOTAL"],
+        ["EFECTIVO"] + [ef_est[k] for k in est_cols] + [sum(ef_est.values())],
+        ["PRESENTE"] + [pr_est[k] for k in est_cols] + [sum(pr_est.values())],
+        ["FALTOS"] + [max(0, ef_est[k] - pr_est[k]) for k in est_cols] + [max(0, sum(ef_est.values()) - sum(pr_est.values()))],
+    ]
+    t_res = Table(data_res, colWidths=[avail_w * 0.28] + [avail_w * 0.12] * 6)
+    t_res.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0E284A")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, 1), (0, -1), "Helvetica-Bold"),
+        ("FONTNAME", (-1, 1), (-1, -1), "Helvetica-Bold"),
+        ("BACKGROUND", (0, 1), (0, -1), colors.HexColor("#DCE6F1")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#94A3B8")),
+        ("ALIGN", (1, 0), (-1, -1), "CENTER"),
+        ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    elems.append(t_res)
+
+    elems.append(Spacer(1, 6))
+    elems.append(Paragraph("2. DESGLOSE POR ESTATUS", st_sec))
+    data_est = [["N°", "ESTATUS"] + hdr_est_num + ["TOTAL"]]
+    for num_s, est_s in estatus_filas:
+        data_est.append([num_s, est_s] + [conteo_est[est_s][k] for k in est_cols] + [sum(conteo_est[est_s].values())])
+    tot_cols_est = [sum(conteo_est[est_s][k] for _, est_s in estatus_filas) for k in est_cols]
+    data_est.append(["", "TOTAL"] + tot_cols_est + [sum(tot_cols_est)])
+    t_est = Table(data_est, colWidths=[avail_w * 0.06, avail_w * 0.28] + [avail_w * 0.11] * 6)
+    t_est.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1C3F6E")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#DBEAFE")),
+        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#94A3B8")),
+        ("ALIGN", (0, 0), (0, -1), "CENTER"),
+        ("ALIGN", (2, 0), (-1, -1), "CENTER"),
+        ("FONTSIZE", (0, 0), (-1, -1), 7.2),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+    ]))
+    elems.append(t_est)
+
+    elems.append(PageBreak())
+    elems.append(Paragraph(f"PARTE DE UNIDADES FALTOS DEL {cen_u} &nbsp;|&nbsp; {fecha_txt}", st_t))
+    filas_f_pdf = [["CATEGORÍA", "N°", "CENTRO", "RANGO", "POS.", "NOMBRE", "APELLIDO", "INSTITUCIÓN"]]
+    for _, est_s in estatus_filas:
+        for i_u, (cen_f, ran_f, pos_f, nom_f, ape_f, ins_f) in enumerate(faltos_por_cat.get(est_s, []), start=1):
+            filas_f_pdf.append([est_s, i_u, cen_f, ran_f, pos_f, nom_f, ape_f, ins_f])
+
+    if len(filas_f_pdf) > 1:
+        t_fal = Table(
+            filas_f_pdf,
+            colWidths=[avail_w * 0.18, avail_w * 0.05, avail_w * 0.10, avail_w * 0.13, avail_w * 0.09, avail_w * 0.17, avail_w * 0.17, avail_w * 0.11],
+            repeatRows=1,
+        )
+        t_fal.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0E284A")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#94A3B8")),
+            ("ALIGN", (1, 0), (2, -1), "CENTER"),
+            ("ALIGN", (4, 0), (4, -1), "CENTER"),
+            ("FONTSIZE", (0, 0), (-1, -1), 7.0),
+            ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+        ]))
+        elems.append(t_fal)
+    else:
+        elems.append(Paragraph("Sin unidades registradas en FALTOS / Novedades vigentes para esta fecha y centro.", st_sub))
+
+    elems.append(Paragraph("________________________________________________", st_fl))
+    elems.append(Paragraph(_pdf_cell_str(encargado_txt), st_ftxt))
+    elems.append(Spacer(1, 8))
+    elems.append(Paragraph(f"<b>Emitido por:</b> {_pdf_cell_str(usuario_emite)} &nbsp;|&nbsp; <b>Generado:</b> {_pdf_cell_str(timestamp_str)}", st_ft))
+    doc.build(elems)
+    buf.seek(0)
+    return buf.getvalue()
 
 def generar_pdf_dashboard_ejecutivo(usuario_emite, timestamp_str, filtro_txt, kpis_dash, df_dist_p, df_op_p, df_jub_p, df_rango_p):
     """Genera el PDF ejecutivo del Dashboard de Efectivo Total en formato horizontal."""
@@ -2968,9 +3627,10 @@ else:
                 leer_pestana_df.clear()
                 st.rerun()
 
-        tab_pd_registro, tab_pd_tablero = st.tabs([
+        tab_pd_registro, tab_pd_tablero, tab_pd_formato = st.tabs([
             "⚡ 1. REGISTRO INTELIGENTE DE GUARDIA (1 DÍA O CICLO DE VARIOS DÍAS)",
             "📊 2. TABLERO NACIONAL Y AJUSTE PUNTUAL DE DÍA",
+            "🖨️ 3. FORMATO CENTRO (PDF / EXCEL)",
         ])
 
         df_rec_act = leer_pestana_df(PESTANA_PERSONAL, COLUMNAS_OFICIALES).copy()
@@ -3278,308 +3938,500 @@ else:
 
             st.markdown("</div>", unsafe_allow_html=True)
 
-        with tab_pd_tablero:
-            df_pd_hist = leer_parte_diario_df()
-            st.markdown('<div class="neon-card">', unsafe_allow_html=True)
+            with tab_pd_tablero:
+        df_pd_hist = leer_parte_diario_df()
+        st.markdown('<div class="neon-card">', unsafe_allow_html=True)
 
-            if df_pd_hist.empty:
-                st.info(f"La pestaña **`{PESTANA_PARTE_DIARIO}`** aún no tiene registros cargados.")
-            else:
-                fechas_disp = sorted([f for f in df_pd_hist["FECHA_PARTE"].unique() if str(f).strip() != ""], reverse=True)
-                f_c1, f_c2, f_c3 = st.columns([1, 1, 2])
-                fecha_vista = f_c1.selectbox("📅 Fecha de Corte (Parte):", fechas_disp, key="pd_vista_fecha")
-                centro_vista = f_c2.selectbox("🏢 Filtrar Centro (Detalle):", ["TODOS"] + lista_centros_8, key="pd_vista_centro")
-                busq_pd_vista = f_c3.text_input("🔎 Buscar unidad (Nombre, Apellido, Posic. o Cédula):", key="pd_vista_busq").strip().upper()
+        if df_pd_hist.empty:
+            st.info(f"La pestaña **`{PESTANA_PARTE_DIARIO}`** aún no tiene registros cargados.")
+        else:
+            fechas_disp = sorted([f for f in df_pd_hist["FECHA_PARTE"].unique() if str(f).strip() != ""], reverse=True)
+            f_c1, f_c2, f_c3 = st.columns([1, 1, 2])
+            fecha_vista = f_c1.selectbox("📅 Fecha de Corte (Parte):", fechas_disp, key="pd_vista_fecha")
+            centro_vista = f_c2.selectbox("🏢 Filtrar Centro (Detalle):", ["TODOS"] + lista_centros_8, key="pd_vista_centro")
+            busq_pd_vista = f_c3.text_input("🔎 Buscar unidad (Nombre, Apellido, Posic. o Cédula):", key="pd_vista_busq").strip().upper()
 
-                df_dia = df_pd_hist[df_pd_hist["FECHA_PARTE"] == fecha_vista].copy()
+            df_dia = df_pd_hist[df_pd_hist["FECHA_PARTE"] == fecha_vista].copy()
 
-                df_nov_tablero = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
-                df_dia, pendientes_sync_hoja = aplicar_cruce_novedades_parte_dia(
-                    df_dia, df_nov_tablero, fecha_vista
+            df_nov_tablero = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
+            df_dia, pendientes_sync_hoja = aplicar_cruce_novedades_parte_dia(
+                df_dia, df_nov_tablero, fecha_vista
+            )
+
+            if pendientes_sync_hoja:
+                c_av_nov, c_btn_nov = st.columns([3.5, 1.5])
+                c_av_nov.info(
+                    f"🔄 Se detectaron **{len(pendientes_sync_hoja)}** unidad(es) con novedad vigente en "
+                    f"`Permiso,incapacidad,licencia` para el **`{fecha_vista}`**. El tablero ya refleja el cruce en vivo."
                 )
+                if c_btn_nov.button(
+                    "💾 Guardar Cruce en Hoja",
+                    use_container_width=True,
+                    key=f"btn_persist_cruce_pd_{fecha_vista}",
+                ):
+                    try:
+                        for r_sh, f_20 in pendientes_sync_hoja:
+                            actualizar_fila_parte_diario(r_sh, f_20)
+                        st.success(f"✔️ Cruce guardado en `{PESTANA_PARTE_DIARIO}` para `{fecha_vista}`.")
+                        st.rerun()
+                    except Exception as e_cr:
+                        st.error(f"❌ Error al guardar el cruce en la hoja: {e_cr}")
 
-                if pendientes_sync_hoja:
-                    c_av_nov, c_btn_nov = st.columns([3.5, 1.5])
-                    c_av_nov.info(
-                        f"🔄 Se detectaron **{len(pendientes_sync_hoja)}** unidad(es) con novedad vigente en "
-                        f"`Permiso,incapacidad,licencia` para el **`{fecha_vista}`**. El tablero ya refleja el cruce en vivo."
-                    )
-                    if c_btn_nov.button(
-                        "💾 Guardar Cruce en Hoja",
-                        use_container_width=True,
-                        key=f"btn_persist_cruce_pd_{fecha_vista}",
-                    ):
-                        try:
-                            for r_sh, f_20 in pendientes_sync_hoja:
-                                actualizar_fila_parte_diario(r_sh, f_20)
-                            st.success(f"✔️ Cruce guardado en `{PESTANA_PARTE_DIARIO}` para `{fecha_vista}`.")
-                            st.rerun()
-                        except Exception as e_cr:
-                            st.error(f"❌ Error al guardar el cruce en la hoja: {e_cr}")
+            df_dia["_EST_NORM"] = df_dia["ESTAMENTO"].apply(
+                lambda x: DASH_MAPA_ESTAMENTOS.get(_dash_norm_txt(x), _dash_norm_txt(x))
+            )
+            df_dia["_CENTRO_UP"] = df_dia["CENTRO"].apply(_dash_norm_txt)
+            df_dia["_TURNO_UP"] = df_dia["TURNO"].apply(_dash_norm_txt)
+            df_dia["_ASIST_UP"] = df_dia["ASISTENCIA_TURNO"].apply(_dash_norm_txt)
+            df_dia["_MOTIVO_UP"] = df_dia["MOTIVO_FALTA"].apply(_dash_norm_txt)
 
-                df_dia["_EST_NORM"] = df_dia["ESTAMENTO"].apply(
-                    lambda x: DASH_MAPA_ESTAMENTOS.get(_dash_norm_txt(x), _dash_norm_txt(x))
-                )
-                df_dia["_CENTRO_UP"] = df_dia["CENTRO"].apply(_dash_norm_txt)
-                df_dia["_TURNO_UP"] = df_dia["TURNO"].apply(_dash_norm_txt)
-                df_dia["_ASIST_UP"] = df_dia["ASISTENCIA_TURNO"].apply(_dash_norm_txt)
-                df_dia["_MOTIVO_UP"] = df_dia["MOTIVO_FALTA"].apply(_dash_norm_txt)
+            tot_d = len(df_dia)
+            pres_d = int((df_dia["_ASIST_UP"] == "PRESENTE").sum())
+            falt_d = int((df_dia["_ASIST_UP"] == "FALTO").sum())
+            cob_d = (pres_d / tot_d * 100.0) if tot_d > 0 else 0.0
+            centros_rep = int(df_dia[df_dia["_CENTRO_UP"].isin(lista_centros_8)]["_CENTRO_UP"].nunique())
 
-                tot_d = len(df_dia)
-                pres_d = int((df_dia["_ASIST_UP"] == "PRESENTE").sum())
-                falt_d = int((df_dia["_ASIST_UP"] == "FALTO").sum())
-                cob_d = (pres_d / tot_d * 100.0) if tot_d > 0 else 0.0
-                centros_rep = int(df_dia[df_dia["_CENTRO_UP"].isin(lista_centros_8)]["_CENTRO_UP"].nunique())
+            k1, k2, k3, k4, k5, k6 = st.columns(6)
+            k1.metric("Fecha de Corte", f"{fecha_vista}")
+            k2.metric("Efectivo Programado", f"{tot_d}")
+            k3.metric("Presentes en Puesto", f"{pres_d}")
+            k4.metric("Faltos de Servicio", f"{falt_d}")
+            k5.metric("% Cobertura Nacional", f"{cob_d:.1f}%")
+            k6.metric("Centros Reportados", f"{centros_rep} / 8")
 
-                k1, k2, k3, k4, k5, k6 = st.columns(6)
-                k1.metric("Fecha de Corte", f"{fecha_vista}")
-                k2.metric("Efectivo Programado", f"{tot_d}")
-                k3.metric("Presentes en Puesto", f"{pres_d}")
-                k4.metric("Faltos de Servicio", f"{falt_d}")
-                k5.metric("% Cobertura Nacional", f"{cob_d:.1f}%")
-                k6.metric("Centros Reportados", f"{centros_rep} / 8")
+            st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
 
-                st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
-
-                resumen_centros = []
-                for c_nom in lista_centros_8:
-                    sub_c = df_dia[df_dia["_CENTRO_UP"] == c_nom]
-                    ef_c = len(sub_c)
-                    pr_c = int((sub_c["_ASIST_UP"] == "PRESENTE").sum())
-                    fa_c = int((sub_c["_ASIST_UP"] == "FALTO").sum())
-                    resumen_centros.append({
-                        "CENTRO": c_nom,
-                        "PNP": int((sub_c["_EST_NORM"] == "PNP").sum()),
-                        "SENAN": int((sub_c["_EST_NORM"] == "SENAN").sum()),
-                        "SENAFRONT": int((sub_c["_EST_NORM"] == "SENAFRONT").sum()),
-                        "MINSEG": int((sub_c["_EST_NORM"] == "MINSEG").sum()),
-                        "MNJ": int((sub_c["_EST_NORM"] == "MNJ").sum()),
-                        "PROGRAMADO": ef_c,
-                        "PRESENTES": pr_c,
-                        "FALTOS": fa_c,
-                        "% COBERTURA": f"{(pr_c / ef_c * 100.0):.1f}%" if ef_c > 0 else "0.0%",
-                        "ESTATUS REPORTE": "REPORTADO" if ef_c > 0 else "PENDIENTE",
-                    })
-
+            resumen_centros = []
+            for c_nom in lista_centros_8:
+                sub_c = df_dia[df_dia["_CENTRO_UP"] == c_nom]
+                ef_c = len(sub_c)
+                pr_c = int((sub_c["_ASIST_UP"] == "PRESENTE").sum())
+                fa_c = int((sub_c["_ASIST_UP"] == "FALTO").sum())
                 resumen_centros.append({
-                    "CENTRO": "TOTAL NACIONAL",
-                    "PNP": sum(r["PNP"] for r in resumen_centros),
-                    "SENAN": sum(r["SENAN"] for r in resumen_centros),
-                    "SENAFRONT": sum(r["SENAFRONT"] for r in resumen_centros),
-                    "MINSEG": sum(r["MINSEG"] for r in resumen_centros),
-                    "MNJ": sum(r["MNJ"] for r in resumen_centros),
-                    "PROGRAMADO": tot_d,
-                    "PRESENTES": pres_d,
-                    "FALTOS": falt_d,
-                    "% COBERTURA": f"{cob_d:.1f}%",
-                    "ESTATUS REPORTE": f"{centros_rep} / 8",
+                    "CENTRO": c_nom,
+                    "PNP": int((sub_c["_EST_NORM"] == "PNP").sum()),
+                    "SENAN": int((sub_c["_EST_NORM"] == "SENAN").sum()),
+                    "SENAFRONT": int((sub_c["_EST_NORM"] == "SENAFRONT").sum()),
+                    "MINSEG": int((sub_c["_EST_NORM"] == "MINSEG").sum()),
+                    "MNJ": int((sub_c["_EST_NORM"] == "MNJ").sum()),
+                    "PROGRAMADO": ef_c,
+                    "PRESENTES": pr_c,
+                    "FALTOS": fa_c,
+                    "% COBERTURA": f"{(pr_c / ef_c * 100.0):.1f}%" if ef_c > 0 else "0.0%",
+                    "ESTATUS REPORTE": "REPORTADO" if ef_c > 0 else "PENDIENTE",
                 })
-                df_c1_pdf = pd.DataFrame(resumen_centros)
 
-                df_faltos_dia = df_dia[df_dia["_ASIST_UP"] == "FALTO"]
-                motivos_eval = [m for m in lista_motivos_falta if m != "N/A"]
-                if "FSM" not in [m.upper() for m in motivos_eval]:
-                    motivos_eval.append("FSM")
-                rows_motivos = []
-                for mot in motivos_eval:
-                    cnt_m = int((df_faltos_dia["_MOTIVO_UP"] == mot.upper()).sum())
-                    pct_m = (cnt_m / falt_d * 100.0) if falt_d > 0 else 0.0
-                    lbl_mot = "FSM (FALTO SIN MOTIVO)" if mot.upper() == "FSM" else mot
-                    rows_motivos.append({
-                        "MOTIVO DE AUSENCIA": lbl_mot,
-                        "CANTIDAD": cnt_m,
-                        "% FALTOS": f"{pct_m:.1f}%",
-                    })
-                tot_mot_cnt = sum(r["CANTIDAD"] for r in rows_motivos)
+            resumen_centros.append({
+                "CENTRO": "TOTAL NACIONAL",
+                "PNP": sum(r["PNP"] for r in resumen_centros),
+                "SENAN": sum(r["SENAN"] for r in resumen_centros),
+                "SENAFRONT": sum(r["SENAFRONT"] for r in resumen_centros),
+                "MINSEG": sum(r["MINSEG"] for r in resumen_centros),
+                "MNJ": sum(r["MNJ"] for r in resumen_centros),
+                "PROGRAMADO": tot_d,
+                "PRESENTES": pres_d,
+                "FALTOS": falt_d,
+                "% COBERTURA": f"{cob_d:.1f}%",
+                "ESTATUS REPORTE": f"{centros_rep} / 8",
+            })
+            df_c1_pdf = pd.DataFrame(resumen_centros)
+
+            df_faltos_dia = df_dia[df_dia["_ASIST_UP"] == "FALTO"]
+            motivos_eval = [m for m in lista_motivos_falta if m != "N/A"]
+            if "FSM" not in [m.upper() for m in motivos_eval]:
+                motivos_eval.append("FSM")
+            rows_motivos = []
+            for mot in motivos_eval:
+                cnt_m = int((df_faltos_dia["_MOTIVO_UP"] == mot.upper()).sum())
+                pct_m = (cnt_m / falt_d * 100.0) if falt_d > 0 else 0.0
+                lbl_mot = "FSM (FALTO SIN MOTIVO)" if mot.upper() == "FSM" else mot
                 rows_motivos.append({
-                    "MOTIVO DE AUSENCIA": "TOTAL FALTOS",
-                    "CANTIDAD": tot_mot_cnt,
-                    "% FALTOS": "100.0%" if tot_mot_cnt > 0 else "0.0%",
+                    "MOTIVO DE AUSENCIA": lbl_mot,
+                    "CANTIDAD": cnt_m,
+                    "% FALTOS": f"{pct_m:.1f}%",
                 })
-                df_c2_pdf = pd.DataFrame(rows_motivos)
+            tot_mot_cnt = sum(r["CANTIDAD"] for r in rows_motivos)
+            rows_motivos.append({
+                "MOTIVO DE AUSENCIA": "TOTAL FALTOS",
+                "CANTIDAD": tot_mot_cnt,
+                "% FALTOS": "100.0%" if tot_mot_cnt > 0 else "0.0%",
+            })
+            df_c2_pdf = pd.DataFrame(rows_motivos)
 
-                col_pd_izq, col_pd_der = st.columns([1.85, 1])
-                with col_pd_izq:
-                    st.markdown(
-                        "<h3 style='color: #00ffff;'>📋 1. Consolidado del Parte Diario por Centro, Estamento y Cobertura</h3>",
-                        unsafe_allow_html=True,
-                    )
-                    st.dataframe(df_c1_pdf, use_container_width=True, hide_index=True)
-
-                with col_pd_der:
-                    st.markdown(
-                        "<h3 style='color: #00ffff;'>🚨 2. Desglose de Faltos por Motivo</h3>",
-                        unsafe_allow_html=True,
-                    )
-                    st.dataframe(df_c2_pdf, use_container_width=True, hide_index=True)
-
-                st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
-
-                rows_turnos = []
-                for t_nom in lista_turnos_parte:
-                    sub_t = df_dia[df_dia["_TURNO_UP"] == t_nom]
-                    fila_t = {"TURNO DE SERVICIO": t_nom}
-                    for c_nom in lista_centros_8:
-                        fila_t[c_nom] = int((sub_t["_CENTRO_UP"] == c_nom).sum())
-                    prog_t = len(sub_t)
-                    pres_t = int((sub_t["_ASIST_UP"] == "PRESENTE").sum())
-                    falt_t = int((sub_t["_ASIST_UP"] == "FALTO").sum())
-                    fila_t["PROGRAMADO"] = prog_t
-                    fila_t["PRESENTES"] = pres_t
-                    fila_t["FALTOS"] = falt_t
-                    fila_t["% COBERTURA"] = f"{(pres_t / prog_t * 100.0):.1f}%" if prog_t > 0 else "0.0%"
-                    rows_turnos.append(fila_t)
-
-                tot_turno = {"TURNO DE SERVICIO": "TOTAL GENERAL"}
-                for c_nom in lista_centros_8:
-                    tot_turno[c_nom] = sum(r[c_nom] for r in rows_turnos)
-                prog_t_tot = sum(r["PROGRAMADO"] for r in rows_turnos)
-                pres_t_tot = sum(r["PRESENTES"] for r in rows_turnos)
-                falt_t_tot = sum(r["FALTOS"] for r in rows_turnos)
-                tot_turno["PROGRAMADO"] = prog_t_tot
-                tot_turno["PRESENTES"] = pres_t_tot
-                tot_turno["FALTOS"] = falt_t_tot
-                tot_turno["% COBERTURA"] = f"{(pres_t_tot / prog_t_tot * 100.0):.1f}%" if prog_t_tot > 0 else "0.0%"
-                rows_turnos.append(tot_turno)
-                df_c3_pdf = pd.DataFrame(rows_turnos)
-
+            col_pd_izq, col_pd_der = st.columns([1.85, 1])
+            with col_pd_izq:
                 st.markdown(
-                    "<h3 style='color: #00ffff;'>🕒 3. Distribución de Efectivo Programado por Turno de Servicio y Centro</h3>",
+                    "<h3 style='color: #00ffff;'>📋 1. Consolidado del Parte Diario por Centro, Estamento y Cobertura</h3>",
                     unsafe_allow_html=True,
                 )
-                st.dataframe(df_c3_pdf, use_container_width=True, hide_index=True)
+                st.dataframe(df_c1_pdf, use_container_width=True, hide_index=True)
 
+            with col_pd_der:
+                st.markdown(
+                    "<h3 style='color: #00ffff;'>🚨 2. Desglose de Faltos por Motivo</h3>",
+                    unsafe_allow_html=True,
+                )
+                st.dataframe(df_c2_pdf, use_container_width=True, hide_index=True)
+
+            st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
+
+            rows_turnos = []
+            for t_nom in lista_turnos_parte:
+                sub_t = df_dia[df_dia["_TURNO_UP"] == t_nom]
+                fila_t = {"TURNO DE SERVICIO": t_nom}
+                for c_nom in lista_centros_8:
+                    fila_t[c_nom] = int((sub_t["_CENTRO_UP"] == c_nom).sum())
+                prog_t = len(sub_t)
+                pres_t = int((sub_t["_ASIST_UP"] == "PRESENTE").sum())
+                falt_t = int((sub_t["_ASIST_UP"] == "FALTO").sum())
+                fila_t["PROGRAMADO"] = prog_t
+                fila_t["PRESENTES"] = pres_t
+                fila_t["FALTOS"] = falt_t
+                fila_t["% COBERTURA"] = f"{(pres_t / prog_t * 100.0):.1f}%" if prog_t > 0 else "0.0%"
+                rows_turnos.append(fila_t)
+
+            tot_turno = {"TURNO DE SERVICIO": "TOTAL GENERAL"}
+            for c_nom in lista_centros_8:
+                tot_turno[c_nom] = sum(r[c_nom] for r in rows_turnos)
+            prog_t_tot = sum(r["PROGRAMADO"] for r in rows_turnos)
+            pres_t_tot = sum(r["PRESENTES"] for r in rows_turnos)
+            falt_t_tot = sum(r["FALTOS"] for r in rows_turnos)
+            tot_turno["PROGRAMADO"] = prog_t_tot
+            tot_turno["PRESENTES"] = pres_t_tot
+            tot_turno["FALTOS"] = falt_t_tot
+            tot_turno["% COBERTURA"] = f"{(pres_t_tot / prog_t_tot * 100.0):.1f}%" if prog_t_tot > 0 else "0.0%"
+            rows_turnos.append(tot_turno)
+            df_c3_pdf = pd.DataFrame(rows_turnos)
+
+            st.markdown(
+                "<h3 style='color: #00ffff;'>🕒 3. Distribución de Efectivo Programado por Turno de Servicio y Centro</h3>",
+                unsafe_allow_html=True,
+            )
+            st.dataframe(df_c3_pdf, use_container_width=True, hide_index=True)
+
+            st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
+
+            df_faltos_pdf_src = df_faltos_dia.copy()
+            if centro_vista != "TODOS":
+                df_faltos_pdf_src = df_faltos_pdf_src[df_faltos_pdf_src["_CENTRO_UP"] == centro_vista]
+
+            rows_faltos_pdf = []
+            for _, rf in df_faltos_pdf_src.iterrows():
+                mot_f_txt = str(rf.get("MOTIVO_FALTA", "")).strip()
+                if mot_f_txt.upper() == "FSM":
+                    mot_f_txt = "FSM (FALTO SIN MOTIVO)"
+                nov_cruce_txt = str(rf.get("TIPO_NOVEDAD_CRUCE", "")).strip()
+                doc_resp_txt = str(rf.get("DOCUMENTO_RESPALDO", "")).strip()
+                respaldo_comb = (
+                    " · ".join([x for x in (nov_cruce_txt, f"DOC: {doc_resp_txt}" if doc_resp_txt else "") if x])
+                    or "SIN RESPALDO"
+                )
+                rows_faltos_pdf.append({
+                    "CENTRO": str(rf.get("CENTRO", "")).strip(),
+                    "GRUPO": str(rf.get("GRUPO_GUARDIA", "")).strip(),
+                    "RANGO": str(rf.get("RANGO", "")).strip(),
+                    "NOMBRE Y APELLIDO": f"{str(rf.get('NOMBRE', '')).strip()} {str(rf.get('APELLIDO', '')).strip()}".strip(),
+                    "CÉDULA": str(rf.get("CEDULA", "")).strip(),
+                    "DEPARTAMENTO": str(rf.get("DEPARTAMENTO", "")).strip(),
+                    "MOTIVO FALTO": mot_f_txt,
+                    "NOVEDAD / DOCUMENTO RESPALDO": respaldo_comb,
+                })
+            df_c4_faltos_pdf = pd.DataFrame(rows_faltos_pdf)
+
+            pdf_parte_bytes = generar_pdf_parte_diario_ejecutivo(
+                fecha_corte=fecha_vista,
+                filtro_txt=f"Centro: {centro_vista}",
+                usuario_emite=st.session_state.get("usuario_actual", "ADMINISTRADOR"),
+                timestamp_str=timestamp_actual,
+                kpis_dict={
+                    "programado": tot_d,
+                    "presentes": pres_d,
+                    "faltos": falt_d,
+                    "cobertura": f"{cob_d:.1f}%",
+                    "centros_rep": f"{centros_rep} / 8",
+                },
+                df_c1_centros=df_c1_pdf,
+                df_c2_motivos=df_c2_pdf,
+                df_c3_turnos=df_c3_pdf,
+                df_c4_faltos=df_c4_faltos_pdf,
+            )
+
+            df_det = df_dia.copy()
+            if centro_vista != "TODOS":
+                df_det = df_det[df_det["_CENTRO_UP"] == centro_vista]
+            if busq_pd_vista:
+                mask_pd = (
+                    df_det["NOMBRE"].str.upper().str.contains(busq_pd_vista, na=False)
+                    | df_det["APELLIDO"].str.upper().str.contains(busq_pd_vista, na=False)
+                    | df_det["POSIC"].str.upper().str.contains(busq_pd_vista, na=False)
+                    | df_det["CEDULA"].str.upper().str.contains(busq_pd_vista, na=False)
+                )
+                df_det = df_det[mask_pd]
+
+            cols_mostrar_pd = [c for c in COLUMNAS_PARTE_DIARIO if c in df_det.columns]
+            c_inf_pd, c_pdf_pd, c_dl_pd = st.columns([2.8, 1.1, 1.1])
+            c_inf_pd.markdown(f"**Detalle nominal del día `{fecha_vista}`:** `{len(df_det)}` registros")
+            c_pdf_pd.download_button(
+                label="🖨️ PDF Parte (Numérico + Faltos)",
+                data=pdf_parte_bytes,
+                file_name=f"Parte_Ejecutivo_CON_{fecha_vista}.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+                key="dl_pdf_parte_dia",
+            )
+            c_dl_pd.download_button(
+                label="📥 Descargar Excel",
+                data=convertir_df_a_excel(df_det[cols_mostrar_pd], f"Parte_{fecha_vista}"),
+                file_name=f"Parte_Diario_{fecha_vista}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key="dl_parte_dia",
+            )
+            st.dataframe(df_det[cols_mostrar_pd], use_container_width=True, height=380)
+
+            if busq_pd_vista != "" and not df_det.empty:
                 st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
-
-                df_faltos_pdf_src = df_faltos_dia.copy()
-                if centro_vista != "TODOS":
-                    df_faltos_pdf_src = df_faltos_pdf_src[df_faltos_pdf_src["_CENTRO_UP"] == centro_vista]
-
-                rows_faltos_pdf = []
-                for _, rf in df_faltos_pdf_src.iterrows():
-                    mot_f_txt = str(rf.get("MOTIVO_FALTA", "")).strip()
-                    if mot_f_txt.upper() == "FSM":
-                        mot_f_txt = "FSM (FALTO SIN MOTIVO)"
-                    nov_cruce_txt = str(rf.get("TIPO_NOVEDAD_CRUCE", "")).strip()
-                    doc_resp_txt = str(rf.get("DOCUMENTO_RESPALDO", "")).strip()
-                    respaldo_comb = (
-                        " · ".join([x for x in (nov_cruce_txt, f"DOC: {doc_resp_txt}" if doc_resp_txt else "") if x])
-                        or "SIN RESPALDO"
-                    )
-                    rows_faltos_pdf.append({
-                        "CENTRO": str(rf.get("CENTRO", "")).strip(),
-                        "GRUPO": str(rf.get("GRUPO_GUARDIA", "")).strip(),
-                        "RANGO": str(rf.get("RANGO", "")).strip(),
-                        "NOMBRE Y APELLIDO": f"{str(rf.get('NOMBRE', '')).strip()} {str(rf.get('APELLIDO', '')).strip()}".strip(),
-                        "CÉDULA": str(rf.get("CEDULA", "")).strip(),
-                        "DEPARTAMENTO": str(rf.get("DEPARTAMENTO", "")).strip(),
-                        "MOTIVO FALTO": mot_f_txt,
-                        "NOVEDAD / DOCUMENTO RESPALDO": respaldo_comb,
-                    })
-                df_c4_faltos_pdf = pd.DataFrame(rows_faltos_pdf)
-
-                pdf_parte_bytes = generar_pdf_parte_diario_ejecutivo(
-                    fecha_corte=fecha_vista,
-                    filtro_txt=f"Centro: {centro_vista}",
-                    usuario_emite=st.session_state.get("usuario_actual", "ADMINISTRADOR"),
-                    timestamp_str=timestamp_actual,
-                    kpis_dict={
-                        "programado": tot_d,
-                        "presentes": pres_d,
-                        "faltos": falt_d,
-                        "cobertura": f"{cob_d:.1f}%",
-                        "centros_rep": f"{centros_rep} / 8",
-                    },
-                    df_c1_centros=df_c1_pdf,
-                    df_c2_motivos=df_c2_pdf,
-                    df_c3_turnos=df_c3_pdf,
-                    df_c4_faltos=df_c4_faltos_pdf,
+                st.markdown("<h3 style='color: #00ffff;'>✏️ AJUSTE PUNTUAL DE ASISTENCIA / NOVEDAD DEL DÍA</h3>", unsafe_allow_html=True)
+                idx_pd_sel = st.selectbox(
+                    "Selecciona el registro del día a actualizar:",
+                    list(df_det.index),
+                    format_func=lambda idx: (
+                        f"{df_det.loc[idx, 'ID_REGISTRO']} | {df_det.loc[idx, 'CENTRO']} | "
+                        f"{df_det.loc[idx, 'RANGO']} {df_det.loc[idx, 'NOMBRE']} {df_det.loc[idx, 'APELLIDO']} "
+                        f"({df_det.loc[idx, 'ASISTENCIA_TURNO']})"
+                    ),
+                    key=f"sel_ajuste_pd_{fecha_vista}_{busq_pd_vista}",
                 )
-
-                df_det = df_dia.copy()
-                if centro_vista != "TODOS":
-                    df_det = df_det[df_det["_CENTRO_UP"] == centro_vista]
-                if busq_pd_vista:
-                    mask_pd = (
-                        df_det["NOMBRE"].str.upper().str.contains(busq_pd_vista, na=False)
-                        | df_det["APELLIDO"].str.upper().str.contains(busq_pd_vista, na=False)
-                        | df_det["POSIC"].str.upper().str.contains(busq_pd_vista, na=False)
-                        | df_det["CEDULA"].str.upper().str.contains(busq_pd_vista, na=False)
+                reg_pd = df_det.loc[idx_pd_sel]
+                with st.form(f"form_ajuste_pd_{idx_pd_sel}_{busq_pd_vista}"):
+                    a1, a2, a3, a4 = st.columns(4)
+                    aj_asist = a1.selectbox(
+                        "ASISTENCIA_TURNO",
+                        ["PRESENTE", "FALTO"],
+                        index=0 if str(reg_pd["ASISTENCIA_TURNO"]).upper() == "PRESENTE" else 1,
                     )
-                    df_det = df_det[mask_pd]
-
-                cols_mostrar_pd = [c for c in COLUMNAS_PARTE_DIARIO if c in df_det.columns]
-                c_inf_pd, c_pdf_pd, c_dl_pd = st.columns([2.8, 1.1, 1.1])
-                c_inf_pd.markdown(f"**Detalle nominal del día `{fecha_vista}`:** `{len(df_det)}` registros")
-                c_pdf_pd.download_button(
-                    label="🖨️ PDF Parte (Numérico + Faltos)",
-                    data=pdf_parte_bytes,
-                    file_name=f"Parte_Ejecutivo_CON_{fecha_vista}.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                    key="dl_pdf_parte_dia",
-                )
-                c_dl_pd.download_button(
-                    label="📥 Descargar Excel",
-                    data=convertir_df_a_excel(df_det[cols_mostrar_pd], f"Parte_{fecha_vista}"),
-                    file_name=f"Parte_Diario_{fecha_vista}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True,
-                    key="dl_parte_dia",
-                )
-                st.dataframe(df_det[cols_mostrar_pd], use_container_width=True, height=380)
-
-                if busq_pd_vista != "" and not df_det.empty:
-                    st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
-                    st.markdown("<h3 style='color: #00ffff;'>✏️ AJUSTE PUNTUAL DE ASISTENCIA / NOVEDAD DEL DÍA</h3>", unsafe_allow_html=True)
-                    idx_pd_sel = st.selectbox(
-                        "Selecciona el registro del día a actualizar:",
-                        list(df_det.index),
-                        format_func=lambda idx: (
-                            f"{df_det.loc[idx, 'ID_REGISTRO']} | {df_det.loc[idx, 'CENTRO']} | "
-                            f"{df_det.loc[idx, 'RANGO']} {df_det.loc[idx, 'NOMBRE']} {df_det.loc[idx, 'APELLIDO']} "
-                            f"({df_det.loc[idx, 'ASISTENCIA_TURNO']})"
-                        ),
-                        key=f"sel_ajuste_pd_{fecha_vista}_{busq_pd_vista}",
+                    mot_act = str(reg_pd["MOTIVO_FALTA"]).upper()
+                    aj_motivo = a2.selectbox(
+                        "MOTIVO_FALTO",
+                        lista_motivos_falta,
+                        index=lista_motivos_falta.index(mot_act) if mot_act in lista_motivos_falta else 0,
                     )
-                    reg_pd = df_det.loc[idx_pd_sel]
-                    with st.form(f"form_ajuste_pd_{idx_pd_sel}_{busq_pd_vista}"):
-                        a1, a2, a3, a4 = st.columns(4)
-                        aj_asist = a1.selectbox(
-                            "ASISTENCIA_TURNO",
-                            ["PRESENTE", "FALTO"],
-                            index=0 if str(reg_pd["ASISTENCIA_TURNO"]).upper() == "PRESENTE" else 1,
-                        )
-                        mot_act = str(reg_pd["MOTIVO_FALTA"]).upper()
-                        aj_motivo = a2.selectbox(
-                            "MOTIVO_FALTO",
-                            lista_motivos_falta,
-                            index=lista_motivos_falta.index(mot_act) if mot_act in lista_motivos_falta else 0,
-                        )
-                        aj_doc = a3.text_input("DOCUMENTO_RESPALDO", value=str(reg_pd["DOCUMENTO_RESPALDO"]))
-                        aj_obs = a4.text_input("OBSERVACION", value=str(reg_pd["OBSERVACION"]))
+                    aj_doc = a3.text_input("DOCUMENTO_RESPALDO", value=str(reg_pd["DOCUMENTO_RESPALDO"]))
+                    aj_obs = a4.text_input("OBSERVACION", value=str(reg_pd["OBSERVACION"]))
 
-                        if st.form_submit_button("💾 Actualizar Registro del Día", use_container_width=True):
-                            try:
-                                fila_act_21 = [str(reg_pd[c]) for c in COLUMNAS_PARTE_DIARIO]
-                                fila_act_21[2] = hora_actual_pa
-                                fila_act_21[3] = limpiar_valor(st.session_state.get("usuario_actual", "ADMINISTRADOR"))
-                                fila_act_21[16] = aj_asist
-                                fila_act_21[17] = "N/A" if aj_asist == "PRESENTE" else aj_motivo
-                                fila_act_21[19] = limpiar_valor(aj_doc)
-                                fila_act_21[20] = limpiar_valor(aj_obs)
-                                actualizar_fila_parte_diario(int(reg_pd["_ROW_SHEET"]), fila_act_21)
-                                st.success("✔️ Registro del Parte Diario actualizado.")
-                                st.rerun()
-                            except Exception as e_aj:
-                                st.error(f"❌ Error al actualizar: {e_aj}")
+                    if st.form_submit_button("💾 Actualizar Registro del Día", use_container_width=True):
+                        try:
+                            fila_act_21 = [str(reg_pd[c]) for c in COLUMNAS_PARTE_DIARIO]
+                            fila_act_21[2] = hora_actual_pa
+                            fila_act_21[3] = limpiar_valor(st.session_state.get("usuario_actual", "ADMINISTRADOR"))
+                            fila_act_21[16] = aj_asist
+                            fila_act_21[17] = "N/A" if aj_asist == "PRESENTE" else aj_motivo
+                            fila_act_21[19] = limpiar_valor(aj_doc)
+                            fila_act_21[20] = limpiar_valor(aj_obs)
+                            actualizar_fila_parte_diario(int(reg_pd["_ROW_SHEET"]), fila_act_21)
+                            st.success("✔️ Registro del Parte Diario actualizado.")
+                            st.rerun()
+                        except Exception as e_aj:
+                            st.error(f"❌ Error al actualizar: {e_aj}")
 
-            st.markdown("</div>", unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
 
+    with tab_pd_formato:
+        st.markdown('<div class="neon-card">', unsafe_allow_html=True)
+        st.markdown(
+            "<h3 style='color: #00ffff; margin-top: 0;'>🖨️ Emisión del Parte por Centro (PDF y Excel Oficial)</h3>",
+            unsafe_allow_html=True,
+        )
+        df_pd_fmt = leer_parte_diario_df()
+        fechas_fmt = (
+            sorted([f for f in df_pd_fmt["FECHA_PARTE"].unique() if str(f).strip() != ""], reverse=True)
+            if not df_pd_fmt.empty
+            else [hoy_pa.strftime("%Y-%m-%d")]
+        )
+        usuario_fmt = str(st.session_state.get("usuario_actual", "")).strip().upper()
+        centro_fijo_inv = CENTRO_POR_USUARIO.get(usuario_fmt) if not es_admin else None
 
-    # ==========================================
-    # MÓDULO 5: CONSULTA Y EDICIÓN DE BASES DE DATOS
-    # ==========================================
+        fc1, fc2 = st.columns(2)
+        fecha_fmt_sel = fc1.selectbox("Fecha de Corte:", fechas_fmt, key="pd_fmt_fecha")
+        if centro_fijo_inv and centro_fijo_inv in lista_centros_8:
+            centro_fmt_sel = fc2.selectbox(
+                "Centro Operativo:",
+                [centro_fijo_inv],
+                disabled=True,
+                key="pd_fmt_centro_lock",
+            )
+        else:
+            centro_fmt_sel = fc2.selectbox("Centro Operativo:", lista_centros_8, key="pd_fmt_centro")
+
+        df_m_rec_f = leer_pestana_df(PESTANA_PERSONAL, COLUMNAS_OFICIALES)
+        df_m_agr_f = leer_pestana_df(PESTANA_AGREGADAS, COLUMNAS_OFICIALES)
+        frames_mf = [d for d in (df_m_rec_f, df_m_agr_f) if d is not None and not d.empty]
+        df_maestro_fmt = pd.concat(frames_mf, ignore_index=True) if frames_mf else pd.DataFrame()
+        if not df_maestro_fmt.empty and "ASIGNADO_CENTRO" in df_maestro_fmt.columns:
+            df_maestro_fmt["_CEN_8"] = df_maestro_fmt["ASIGNADO_CENTRO"].apply(
+                lambda x: DASH_MAPA_CENTROS.get(_dash_norm_txt(x), _dash_norm_txt(x).replace("/", ""))
+            )
+
+        df_dia_fmt = (
+            df_pd_fmt[df_pd_fmt["FECHA_PARTE"] == fecha_fmt_sel].copy()
+            if not df_pd_fmt.empty
+            else pd.DataFrame()
+        )
+        if not df_dia_fmt.empty:
+            df_dia_fmt["_CENTRO_UP"] = df_dia_fmt["CENTRO"].apply(
+                lambda x: DASH_MAPA_CENTROS.get(_dash_norm_txt(x), _dash_norm_txt(x).replace("/", ""))
+            )
+
+        df_nov_fmt = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
+        df_jpt_fmt = leer_pestana_df(PESTANA_JUB_PRES_TRAS, COLUMNAS_OFICIALES)
+
+        xlsx_parte_centro = generar_excel_parte_formato_centro(
+            centro_sel=centro_fmt_sel,
+            fecha_corte_str=fecha_fmt_sel,
+            df_maestro_c=df_maestro_fmt,
+            df_dia_c=df_dia_fmt,
+            df_nov_c=df_nov_fmt,
+            df_jpt_c=df_jpt_fmt,
+        )
+        pdf_parte_centro = generar_pdf_parte_formato_centro(
+            centro_sel=centro_fmt_sel,
+            fecha_corte_str=fecha_fmt_sel,
+            df_maestro_c=df_maestro_fmt,
+            df_dia_c=df_dia_fmt,
+            df_nov_c=df_nov_fmt,
+            df_jpt_c=df_jpt_fmt,
+            usuario_emite=st.session_state.get("usuario_actual", "ADMINISTRADOR"),
+            timestamp_str=timestamp_actual,
+        )
+
+        btn_pdf, btn_xls = st.columns(2)
+        btn_pdf.download_button(
+            label=f"📄 Descargar PDF Oficial {centro_fmt_sel} ({fecha_fmt_sel})",
+            data=pdf_parte_centro,
+            file_name=f"PARTE_{fecha_fmt_sel}_{centro_fmt_sel}.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+            key="dl_parte_formato_centro_pdf",
+        )
+        btn_xls.download_button(
+            label=f"⬇️ Descargar Excel Oficial {centro_fmt_sel} ({fecha_fmt_sel}) .xlsx",
+            data=xlsx_parte_centro,
+            file_name=f"PARTE_{fecha_fmt_sel}_{centro_fmt_sel}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+            key="dl_parte_formato_centro_xlsx",
+        )
+
+        cen_u_prev = DASH_MAPA_CENTROS.get(_dash_norm_txt(centro_fmt_sel), _dash_norm_txt(centro_fmt_sel))
+        fecha_dt_prev = parsear_fecha_simple(fecha_fmt_sel) or hoy_pa
+        est_cols_prev = ["PNP", "SENAFRONT", "SENAN", "MNJ", "MINSEG"]
+
+        m_prev = (
+            df_maestro_fmt[df_maestro_fmt["_CEN_8"] == cen_u_prev]
+            if not df_maestro_fmt.empty and "_CEN_8" in df_maestro_fmt.columns
+            else pd.DataFrame()
+        )
+        p_prev = (
+            df_dia_fmt[df_dia_fmt["_CENTRO_UP"] == cen_u_prev]
+            if not df_dia_fmt.empty and "_CENTRO_UP" in df_dia_fmt.columns
+            else pd.DataFrame()
+        )
+
+        def _est_p(v):
+            raw = _dash_norm_txt(v)
+            return DASH_MAPA_ESTAMENTOS.get(raw, raw)
+
+        ef_p = {k: int((m_prev["ESTAMENTO"].apply(_est_p) == k).sum()) if not m_prev.empty else 0 for k in est_cols_prev}
+        pr_p = {
+            k: int(((p_prev["ASISTENCIA_TURNO"].apply(_dash_norm_txt) == "PRESENTE") & (p_prev["ESTAMENTO"].apply(_est_p) == k)).sum())
+            if not p_prev.empty else 0
+            for k in est_cols_prev
+        }
+
+        df_prev_num = pd.DataFrame([
+            {"RUBRO": "EFECTIVO", "PN": ef_p["PNP"], "FRONT": ef_p["SENAFRONT"], "SENAN": ef_p["SENAN"], "MNJ": ef_p["MNJ"], "MINSEG": ef_p["MINSEG"], "TOTAL": sum(ef_p.values())},
+            {"RUBRO": "PRESENTE", "PN": pr_p["PNP"], "FRONT": pr_p["SENAFRONT"], "SENAN": pr_p["SENAN"], "MNJ": pr_p["MNJ"], "MINSEG": pr_p["MINSEG"], "TOTAL": sum(pr_p.values())},
+            {"RUBRO": "FALTOS", "PN": max(0, ef_p["PNP"] - pr_p["PNP"]), "FRONT": max(0, ef_p["SENAFRONT"] - pr_p["SENAFRONT"]), "SENAN": max(0, ef_p["SENAN"] - pr_p["SENAN"]), "MNJ": max(0, ef_p["MNJ"] - pr_p["MNJ"]), "MINSEG": max(0, ef_p["MINSEG"] - pr_p["MINSEG"]), "TOTAL": max(0, sum(ef_p.values()) - sum(pr_p.values()))},
+        ])
+
+        st.markdown("<hr style='border:1px dashed #00d4ff;'>", unsafe_allow_html=True)
+        st.markdown(f"<h4 style='color: #00ffff;'>1. PARTE NUMÉRICO — {cen_u_prev} ({fecha_fmt_sel})</h4>", unsafe_allow_html=True)
+        st.dataframe(df_prev_num, use_container_width=True, hide_index=True)
+
+        filas_prev_faltos = []
+        vistos_prev = set()
+        if df_nov_fmt is not None and not df_nov_fmt.empty:
+            for _, rn in df_nov_fmt.iterrows():
+                if limpiar_valor(rn.get("ESTADO_TRAMITE", "")) not in ("VIGENTE", "PRORROGADO"):
+                    continue
+                cen_n = DASH_MAPA_CENTROS.get(_dash_norm_txt(rn.get("ASIGNADO_CENTRO", "")), _dash_norm_txt(rn.get("ASIGNADO_CENTRO", "")))
+                if cen_n != cen_u_prev:
+                    continue
+                fi = parsear_fecha_simple(rn.get("FECHA_INICIO", ""))
+                ff = parsear_fecha_simple(rn.get("FECHA_FIN", ""))
+                if not (fi and ff and fi <= fecha_dt_prev <= ff):
+                    continue
+                ced = limpiar_valor(rn.get("CEDULA", ""))
+                pos = limpiar_valor(rn.get("POSIC", ""))
+                clave = ced or pos or f"{rn.get('NOMBRE','')}_{rn.get('APELLIDO','')}"
+                if clave in vistos_prev:
+                    continue
+                vistos_prev.add(clave)
+                filas_prev_faltos.append({
+                    "CATEGORÍA": limpiar_valor(rn.get("TIPO_NOVEDAD", "")),
+                    "SUBTIPO": limpiar_valor(rn.get("SUBTIPO_MOTIVO", "")),
+                    "RANGO": limpiar_valor(rn.get("RANGO", "")),
+                    "POS.": pos,
+                    "NOMBRE": f"{limpiar_valor(rn.get('NOMBRE', ''))} {limpiar_valor(rn.get('APELLIDO', ''))}".strip(),
+                    "INSTITUCION": _est_p(rn.get("ESTAMENTO", "")),
+                    "VIGENCIA": f"{fi} a {ff}",
+                    "ORIGEN": "NOVEDAD VIGENTE",
+                })
+        if not p_prev.empty:
+            for _, rf in p_prev[p_prev["ASISTENCIA_TURNO"].apply(_dash_norm_txt) == "FALTO"].iterrows():
+                ced = limpiar_valor(rf.get("CEDULA", ""))
+                pos = limpiar_valor(rf.get("POSIC", ""))
+                clave = ced or pos or f"{rf.get('NOMBRE','')}_{rf.get('APELLIDO','')}"
+                if clave in vistos_prev:
+                    continue
+                vistos_prev.add(clave)
+                filas_prev_faltos.append({
+                    "CATEGORÍA": limpiar_valor(rf.get("MOTIVO_FALTA", "")),
+                    "SUBTIPO": limpiar_valor(rf.get("TIPO_NOVEDAD_CRUCE", "")),
+                    "RANGO": limpiar_valor(rf.get("RANGO", "")),
+                    "POS.": pos,
+                    "NOMBRE": f"{limpiar_valor(rf.get('NOMBRE', ''))} {limpiar_valor(rf.get('APELLIDO', ''))}".strip(),
+                    "INSTITUCION": _est_p(rf.get("ESTAMENTO", "")),
+                    "VIGENCIA": fecha_fmt_sel,
+                    "ORIGEN": "PARTE DIARIO",
+                })
+
+        st.markdown(f"<h4 style='color: #00ffff;'>2. FALTOS DE SERVICIO / NOVEDADES VIGENTES ({len(filas_prev_faltos)})</h4>", unsafe_allow_html=True)
+        if filas_prev_faltos:
+            st.dataframe(pd.DataFrame(filas_prev_faltos), use_container_width=True, hide_index=True)
+        else:
+            st.info("Sin faltos ni novedades vigentes para este centro y fecha.")
+
+        with st.expander("3. P DE FUNCIONES (Detalle por turno cargado en el parte)"):
+            if p_prev.empty:
+                st.caption("No hay registros cargados en Parte_Diario_Personal para este centro y fecha.")
+            else:
+                cols_p_show = [c for c in ["TURNO", "GRUPO_GUARDIA", "DEPARTAMENTO", "RANGO", "POSIC", "NOMBRE", "APELLIDO", "ASISTENCIA_TURNO", "MOTIVO_FALTA"] if c in p_prev.columns]
+                st.dataframe(p_prev[cols_p_show], use_container_width=True, hide_index=True)
+
+        encargado_prev_txt = obtener_encargado_centro(m_prev if not m_prev.empty else df_maestro_fmt, cen_u_prev)
+        st.markdown(
+            f"<div style='margin-top:18px; text-align:center; color:#e2e8f0;'>"
+            f"<div>________________________________________</div>"
+            f"<strong>{_pdf_cell_str(encargado_prev_txt)}</strong>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown("</div>", unsafe_allow_html=True)
+
+# ==========================================
+# MÓDULO 5: CONSULTA Y EDICIÓN DE BASES DE DATOS
+# ==========================================
     elif modulo_activo == "📊 Consulta de Bases de Datos":
         col_tit, col_btn = st.columns([5, 1])
         with col_tit:
