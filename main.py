@@ -5123,80 +5123,80 @@ else:
 
                 st.dataframe(df_nov_filt, use_container_width=True, height=520)
 
-            st.markdown("</div>", unsafe_allow_html=True)
+                st.markdown("</div>", unsafe_allow_html=True)
 
-            with tab_bd_sanciones:
-            df_san_bd = leer_pestana_df(PESTANA_SANCIONES, COLUMNAS_SANCIONES)
-            st.markdown('<div class="neon-card">', unsafe_allow_html=True)
+    with tab_bd_sanciones:
+        df_san_bd = leer_pestana_df(PESTANA_SANCIONES, COLUMNAS_SANCIONES)
+        st.markdown('<div class="neon-card">', unsafe_allow_html=True)
 
-            if df_san_bd.empty:
-                st.info(
-                    f"La pestaña **`{PESTANA_SANCIONES}`** aún no tiene registros cargados. "
-                    "Puedes agregarlos desde el módulo **⚖️ Sanciones y Expediente**."
+        if df_san_bd.empty:
+            st.info(
+                f"La pestaña **`{PESTANA_SANCIONES}`** aún no tiene registros cargados. "
+                "Puedes agregarlos desde el módulo **⚖️ Sanciones y Expediente**."
+            )
+        else:
+            fs1, fs2, fs3, fs4, fs5 = st.columns([2, 1, 1, 1, 1])
+            busq_san = fs1.text_input(
+                "🔎 Buscar por Cédula, Nombre, Apellido, Posic., ID o Resolución:",
+                key="san_bd_busq",
+            ).strip().upper()
+
+            cats_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["CATEGORIA_DOC"].unique() if str(x).strip() != ""])
+            f_san_cat = fs2.selectbox("Categoría:", cats_s_disp, key="san_bd_cat")
+
+            grav_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["GRAVEDAD"].unique() if str(x).strip() != ""])
+            f_san_grav = fs3.selectbox("Gravedad:", grav_s_disp, key="san_bd_grav")
+
+            cen_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["ASIGNADO_CENTRO"].unique() if str(x).strip() != ""])
+            f_san_cen = fs4.selectbox("Centro:", cen_s_disp, key="san_bd_cen")
+
+            est_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["ESTADO_EXPEDIENTE"].unique() if str(x).strip() != ""])
+            f_san_est = fs5.selectbox("Estado:", est_s_disp, key="san_bd_est")
+
+            df_san_filt = df_san_bd.copy()
+            if busq_san:
+                mask_s = (
+                    df_san_filt["CEDULA"].str.upper().str.contains(busq_san, na=False, regex=False)
+                    | df_san_filt["NOMBRE"].str.upper().str.contains(busq_san, na=False, regex=False)
+                    | df_san_filt["APELLIDO"].str.upper().str.contains(busq_san, na=False, regex=False)
+                    | df_san_filt["POSIC"].str.upper().str.contains(busq_san, na=False, regex=False)
+                    | df_san_filt["ID_EXPEDIENTE"].str.upper().str.contains(busq_san, na=False, regex=False)
+                    | df_san_filt["NUM_RESOLUCION_EXP"].str.upper().str.contains(busq_san, na=False, regex=False)
                 )
-            else:
-                fs1, fs2, fs3, fs4, fs5 = st.columns([2, 1, 1, 1, 1])
-                busq_san = fs1.text_input(
-                    "🔎 Buscar por Cédula, Nombre, Apellido, Posic., ID o Resolución:",
-                    key="san_bd_busq",
-                ).strip().upper()
+                df_san_filt = df_san_filt[mask_s]
+            if f_san_cat != "TODOS":
+                df_san_filt = df_san_filt[df_san_filt["CATEGORIA_DOC"].astype(str).str.strip() == f_san_cat]
+            if f_san_grav != "TODOS":
+                df_san_filt = df_san_filt[df_san_filt["GRAVEDAD"].astype(str).str.strip() == f_san_grav]
+            if f_san_cen != "TODOS":
+                df_san_filt = df_san_filt[df_san_filt["ASIGNADO_CENTRO"].astype(str).str.strip() == f_san_cen]
+            if f_san_est != "TODOS":
+                df_san_filt = df_san_filt[df_san_filt["ESTADO_EXPEDIENTE"].astype(str).str.strip() == f_san_est]
 
-                cats_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["CATEGORIA_DOC"].unique() if str(x).strip() != ""])
-                f_san_cat = fs2.selectbox("Categoría:", cats_s_disp, key="san_bd_cat")
+            cs_info, cs_dl = st.columns([3.5, 1.5])
+            cs_info.markdown(
+                f"**Pestaña:** `{PESTANA_SANCIONES}` · **Consulta filtrada:** `{len(df_san_filt)}` de `{len(df_san_bd)}` registros (24 columnas)"
+            )
+            cs_dl.download_button(
+                label=f"📥 Descargar Consulta ({len(df_san_filt)} reg.)",
+                data=convertir_df_a_excel(df_san_filt, "Sanciones_y_Expediente"),
+                file_name=f"Consulta_Sanciones_Expediente_{hoy_pa.strftime('%Y%m%d')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                disabled=df_san_filt.empty,
+                key="san_bd_dl",
+            )
 
-                grav_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["GRAVEDAD"].unique() if str(x).strip() != ""])
-                f_san_grav = fs3.selectbox("Gravedad:", grav_s_disp, key="san_bd_grav")
+            st.dataframe(
+                df_san_filt,
+                use_container_width=True,
+                height=520,
+                column_config={
+                    "ENLACE_DOCUMENTO_DRIVE": st.column_config.LinkColumn("Documento Drive", display_text="📎 Abrir respaldo")
+                },
+            )
 
-                cen_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["ASIGNADO_CENTRO"].unique() if str(x).strip() != ""])
-                f_san_cen = fs4.selectbox("Centro:", cen_s_disp, key="san_bd_cen")
-
-                est_s_disp = ["TODOS"] + sorted([str(x).strip() for x in df_san_bd["ESTADO_EXPEDIENTE"].unique() if str(x).strip() != ""])
-                f_san_est = fs5.selectbox("Estado:", est_s_disp, key="san_bd_est")
-
-                df_san_filt = df_san_bd.copy()
-                if busq_san:
-                    mask_s = (
-                        df_san_filt["CEDULA"].str.upper().str.contains(busq_san, na=False, regex=False)
-                        | df_san_filt["NOMBRE"].str.upper().str.contains(busq_san, na=False, regex=False)
-                        | df_san_filt["APELLIDO"].str.upper().str.contains(busq_san, na=False, regex=False)
-                        | df_san_filt["POSIC"].str.upper().str.contains(busq_san, na=False, regex=False)
-                        | df_san_filt["ID_EXPEDIENTE"].str.upper().str.contains(busq_san, na=False, regex=False)
-                        | df_san_filt["NUM_RESOLUCION_EXP"].str.upper().str.contains(busq_san, na=False, regex=False)
-                    )
-                    df_san_filt = df_san_filt[mask_s]
-                if f_san_cat != "TODOS":
-                    df_san_filt = df_san_filt[df_san_filt["CATEGORIA_DOC"].astype(str).str.strip() == f_san_cat]
-                if f_san_grav != "TODOS":
-                    df_san_filt = df_san_filt[df_san_filt["GRAVEDAD"].astype(str).str.strip() == f_san_grav]
-                if f_san_cen != "TODOS":
-                    df_san_filt = df_san_filt[df_san_filt["ASIGNADO_CENTRO"].astype(str).str.strip() == f_san_cen]
-                if f_san_est != "TODOS":
-                    df_san_filt = df_san_filt[df_san_filt["ESTADO_EXPEDIENTE"].astype(str).str.strip() == f_san_est]
-
-                cs_info, cs_dl = st.columns([3.5, 1.5])
-                cs_info.markdown(
-                    f"**Pestaña:** `{PESTANA_SANCIONES}` · **Consulta filtrada:** `{len(df_san_filt)}` de `{len(df_san_bd)}` registros (24 columnas)"
-                )
-                cs_dl.download_button(
-                    label=f"📥 Descargar Consulta ({len(df_san_filt)} reg.)",
-                    data=convertir_df_a_excel(df_san_filt, "Sanciones_y_Expediente"),
-                    file_name=f"Consulta_Sanciones_Expediente_{hoy_pa.strftime('%Y%m%d')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True,
-                    disabled=df_san_filt.empty,
-                    key="san_bd_dl",
-                )
-
-                st.dataframe(
-                    df_san_filt,
-                    use_container_width=True,
-                    height=520,
-                    column_config={
-                        "ENLACE_DOCUMENTO_DRIVE": st.column_config.LinkColumn("Documento Drive", display_text="📎 Abrir respaldo")
-                    },
-                )
-
-            st.markdown("</div>", unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
 
     with tab_bd_control_15d:
         df_nov_c15 = leer_pestana_df(PESTANA_NOVEDADES, COLUMNAS_NOVEDADES)
