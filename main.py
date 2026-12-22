@@ -5035,7 +5035,7 @@ else:
                                 except Exception as e_err:
                                     st.error(f"❌ Error al actualizar el registro: {e_err}")
 
-                st.markdown("</div>", unsafe_allow_html=True)
+                    st.markdown("</div>", unsafe_allow_html=True)
 
                 with sub_tab_1:
                     renderizar_visor_y_editor_personal("Plan_de_Recojo", "bd_recojo")
