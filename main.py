@@ -5213,7 +5213,7 @@ else:
     # ==========================================
     # MÓDULO 5B: SANCIONES, ARRESTOS Y EXPEDIENTE DOCUMENTAL
     # ==========================================
-    elif modulo_activo == "⚖️ Sanciones y Expediente":
+    elif modulo_activo == "⚖️ Sanciones, Arresto y Expediente":
         col_sn1, col_sn2 = st.columns([5, 1])
         with col_sn1:
             st.markdown(
