@@ -269,7 +269,7 @@ ACCESO_MODULOS_POR_ROL = {
         "📋 Parte Diario de Personal": "HABILITADO",
         "📊 Consulta de Bases de Datos": "HABILITADO",
         "⚖️ Sanciones y Expediente": "HABILITADO",
-        "🗂️ Hoja Mecanizada": "HABILITADO",
+        "🪪 Hoja Mecanizada": "HABILITADO",
         "💬 Chat Institucional": "HABILITADO",
         "🛠️ Módulo de Operación": "DESHABILITADO",
     },
@@ -281,7 +281,7 @@ ACCESO_MODULOS_POR_ROL = {
         "📋 Parte Diario de Personal": "HABILITADO",
         "📊 Consulta de Bases de Datos": "HABILITADO",
         "⚖️ Sanciones y Expediente": "HABILITADO",
-        "🗂️ Hoja Mecanizada": "HABILITADO",
+        "🪪 Hoja Mecanizada": "HABILITADO",
         "💬 Chat Institucional": "HABILITADO",
         "🛠️ Módulo de Operación": "HABILITADO",
     },
@@ -2747,7 +2747,7 @@ else:
         "📋 Parte Diario de Personal",
         "📊 Consulta de Bases de Datos",
         "⚖️ Sanciones y Expediente",
-        "🗂️ Hoja Mecanizada",
+        "🪪 Hoja Mecanizada",
         "💬 Chat Institucional",
     ]
     if es_admin:
