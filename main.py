@@ -748,7 +748,7 @@ def sincronizar_novedad_en_parte_diario(cedula, posic, fecha_inicio, fecha_fin, 
     valores = ws.get_all_values()
     if len(valores) <= 20:
         return 0
-    ced_u, pos_u = limpiar_valor(cedula), limpiar_valor(posic)
+    ced_u, pos_u = _norm_id_cruce(cedula), _norm_id_cruce(posic)
     tipo_n, subtipo_n = limpiar_valor(tipo_nov), limpiar_valor(subtipo_nov)
     tag_nov = f"CRUZADO AUTOMÁTICAMENTE CON {limpiar_valor(id_nov)}"
     actualizadas = 0
@@ -777,8 +777,8 @@ def sincronizar_novedad_en_parte_diario(cedula, posic, fecha_inicio, fecha_fin, 
             f_part = parsear_fecha_simple(fila_v[1])
             if not f_part or not (f_ini <= f_part <= f_fin):
                 continue
-            pos_p = limpiar_valor(fila_v[10]) if len(fila_v) > 10 else ""
-            ced_p = limpiar_valor(fila_v[13]) if len(fila_v) > 13 else ""
+            pos_p = _norm_id_cruce(fila_v[10]) if len(fila_v) > 10 else ""
+            ced_p = _norm_id_cruce(fila_v[13]) if len(fila_v) > 13 else ""
             if not ((ced_u and ced_p and ced_u == ced_p) or (pos_u and pos_p and pos_u == pos_p)):
                 continue
             fila_21 = fila_v[:21] + [""] * max(0, 21 - len(fila_v))
@@ -798,8 +798,8 @@ def sincronizar_novedad_en_parte_diario(cedula, posic, fecha_inicio, fecha_fin, 
             f_part = parsear_fecha_simple(fila_v[1])
             if not f_part or not (f_ini <= f_part <= f_fin):
                 continue
-            pos_p = limpiar_valor(fila_v[10]) if len(fila_v) > 10 else ""
-            ced_p = limpiar_valor(fila_v[13]) if len(fila_v) > 13 else ""
+            pos_p = _norm_id_cruce(fila_v[10]) if len(fila_v) > 10 else ""
+            ced_p = _norm_id_cruce(fila_v[13]) if len(fila_v) > 13 else ""
             if not ((ced_u and ced_p and ced_u == ced_p) or (pos_u and pos_p and pos_u == pos_p)):
                 continue
             obs_prev = str(fila_v[20]).strip() if len(fila_v) > 20 else ""
@@ -812,6 +812,8 @@ def sincronizar_novedad_en_parte_diario(cedula, posic, fecha_inicio, fecha_fin, 
                 ws.update(range_name=f"A{r_idx + 1}:U{r_idx + 1}", values=[fila_21], value_input_option="USER_ENTERED")
                 actualizadas += 1
     if actualizadas > 0:
+        leer_parte_diario_df.clear()
+        leer_pestana_df.clear()
         st.cache_data.clear()
     return actualizadas
 
@@ -2537,20 +2539,28 @@ def calcular_alerta_reintegro(fecha_inicio, fecha_fin, estado_tramite, hoy):
     dias_restantes = (fecha_fin - hoy).days
     return f"DÍAS RESTANTES: {dias_restantes} · DEBE REINCORPORARSE EL {reintegro_str}"
 
+def _norm_id_cruce(val):
+    s = limpiar_valor(val)
+    return re.sub(r"[\s\-]", "", s)
+
 def buscar_novedad_activa_unidad(df_nov, cedula, posic, fecha_eval):
-    if df_nov.empty:
+    if df_nov is None or df_nov.empty:
         return None
-    ced_u = limpiar_valor(cedula)
-    pos_u = limpiar_valor(posic)
+    ced_u = _norm_id_cruce(cedula)
+    pos_u = _norm_id_cruce(posic)
+    if not ced_u and not pos_u:
+        return None
+
     for _, row_n in df_nov.iterrows():
         est_t = limpiar_valor(row_n.get("ESTADO_TRAMITE", ""))
         if est_t not in ("VIGENTE", "PRORROGADO"):
             continue
-        ced_n = limpiar_valor(row_n.get("CEDULA", ""))
-        pos_n = limpiar_valor(row_n.get("POSIC", ""))
+        ced_n = _norm_id_cruce(row_n.get("CEDULA", ""))
+        pos_n = _norm_id_cruce(row_n.get("POSIC", ""))
         coincide = (ced_u and ced_n and ced_u == ced_n) or (pos_u and pos_n and pos_u == pos_n)
         if not coincide:
             continue
+
         f_ini = parsear_fecha_simple(row_n.get("FECHA_INICIO", ""))
         f_fin = parsear_fecha_simple(row_n.get("FECHA_FIN", ""))
         if f_ini and f_fin and f_ini <= fecha_eval <= f_fin:
@@ -2568,8 +2578,13 @@ def buscar_novedad_activa_unidad(df_nov, cedula, posic, fecha_eval):
                     motivo_res = "VAC. X PRESCRI. MÉDICA"
                 else:
                     motivo_res = "VAC. NORMALES"
+            elif "ATENCI" in tipo_n or "ATM" in tipo_n:
+                motivo_res = "ATM"
+            elif "FSM" in tipo_n or "SIN MOTIVO" in tipo_n:
+                motivo_res = "FSM"
             else:
                 motivo_res = motivo_map.get(tipo_n, tipo_n or "PERMISO")
+
             return {
                 "motivo_falta": motivo_res,
                 "tipo_cruce": f"{tipo_n} VIGENTE ({subtipo_n})".strip(),
@@ -2598,6 +2613,7 @@ def aplicar_cruce_novedades_parte_dia(df_dia, df_nov, fecha_eval_str):
         )
 
         asist_actual = limpiar_valor(row_p.get("ASISTENCIA_TURNO", ""))
+        motivo_actual = limpiar_valor(row_p.get("MOTIVO_FALTA", ""))
         obs_actual = str(row_p.get("OBSERVACION", "")).strip()
         es_cruce_previo = (
             "CRUZADO AUTOMÁTICAMENTE" in obs_actual.upper()
@@ -2611,7 +2627,11 @@ def aplicar_cruce_novedades_parte_dia(df_dia, df_nov, fecha_eval_str):
             nuevo_doc = nov_hit["doc"] or limpiar_valor(row_p.get("DOCUMENTO_RESPALDO", ""))
             tag_cruce = f"CRUZADO AUTOMÁTICAMENTE CON NOVEDAD ({fecha_eval_str})"
 
-            if asist_actual != "FALTO" or es_cruce_previo:
+            if (
+                asist_actual != nuevo_asist
+                or motivo_actual != nuevo_motivo
+                or es_cruce_previo
+            ):
                 df_out.loc[idx_r, "ASISTENCIA_TURNO"] = nuevo_asist
                 df_out.loc[idx_r, "MOTIVO_FALTA"] = nuevo_motivo
                 df_out.loc[idx_r, "TIPO_NOVEDAD_CRUCE"] = nuevo_cruce
@@ -2622,12 +2642,16 @@ def aplicar_cruce_novedades_parte_dia(df_dia, df_nov, fecha_eval_str):
                     )
 
                 if "_ROW_SHEET" in df_out.columns and str(row_p.get("_ROW_SHEET", "")).strip():
-                    fila_20 = [str(df_out.loc[idx_r, c]) for c in COLUMNAS_PARTE_DIARIO]
-                    cambios_hoja.append((int(row_p["_ROW_SHEET"]), fila_20))
+                    fila_21 = [str(df_out.loc[idx_r, c]) for c in COLUMNAS_PARTE_DIARIO]
+                    cambios_hoja.append((int(row_p["_ROW_SHEET"]), fila_21))
 
         elif es_cruce_previo and asist_actual == "FALTO":
             obs_limpia = " | ".join(
-                [p.strip() for p in obs_actual.split("|") if "CRUZADO AUTOMÁTICAMENTE" not in p.upper() and "NOV-" not in p.upper()]
+                [
+                    p.strip()
+                    for p in obs_actual.split("|")
+                    if "CRUZADO AUTOMÁTICAMENTE" not in p.upper() and "NOV-" not in p.upper()
+                ]
             )
             df_out.loc[idx_r, "ASISTENCIA_TURNO"] = "PRESENTE"
             df_out.loc[idx_r, "MOTIVO_FALTA"] = "N/A"
@@ -2635,8 +2659,8 @@ def aplicar_cruce_novedades_parte_dia(df_dia, df_nov, fecha_eval_str):
             df_out.loc[idx_r, "OBSERVACION"] = obs_limpia
 
             if "_ROW_SHEET" in df_out.columns and str(row_p.get("_ROW_SHEET", "")).strip():
-                fila_20 = [str(df_out.loc[idx_r, c]) for c in COLUMNAS_PARTE_DIARIO]
-                cambios_hoja.append((int(row_p["_ROW_SHEET"]), fila_20))
+                fila_21 = [str(df_out.loc[idx_r, c]) for c in COLUMNAS_PARTE_DIARIO]
+                cambios_hoja.append((int(row_p["_ROW_SHEET"]), fila_21))
 
     return df_out, cambios_hoja
 
