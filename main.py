@@ -4564,7 +4564,7 @@ else:
                 key="dl_parte_formato_centro_xlsx",
             )
 
-                        calc_prev = calcular_parte_dinamico_centro(
+            calc_prev = calcular_parte_dinamico_centro(
                 centro_sel=centro_fmt_sel,
                 fecha_corte_str=fecha_fmt_sel,
                 df_maestro_c=df_maestro_fmt,
