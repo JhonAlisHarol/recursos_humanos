@@ -2008,7 +2008,7 @@ def generar_excel_parte_formato_centro(
     cf1.font = Font(name="Calibri", size=10, bold=True)
     cf1.alignment = Alignment(horizontal="center")
 
-    # HOJA 2: P DE FUNCIONES
+    # HOJA 2: P DE FUNCIONES (excluye turno nocturno / amanecidos)
     ws2 = wb.create_sheet("P DE FUNCIONES")
     ws2.merge_cells("A4:V4")
     ws2["A4"] = "CENTRO DE OPERACIÓN NACIONAL"
@@ -2021,9 +2021,14 @@ def generar_excel_parte_formato_centro(
     ws2["A6"].font = Font(bold=True, size=10)
 
     r_p = 8
-    turnos_grp = sorted(p_sub["TURNO"].dropna().unique().tolist()) if not p_sub.empty and "TURNO" in p_sub.columns else ["SIN TURNO"]
+    p_sub_imp = (
+        p_sub[~p_sub["TURNO"].apply(_es_turno_nocturno_parte)].copy()
+        if (p_sub is not None and not p_sub.empty and "TURNO" in p_sub.columns)
+        else pd.DataFrame()
+    )
+    turnos_grp = sorted(p_sub_imp["TURNO"].dropna().unique().tolist()) if not p_sub_imp.empty else ["SIN TURNO"]
     for t_lbl in turnos_grp:
-        sub_t = p_sub[p_sub["TURNO"] == t_lbl] if not p_sub.empty and "TURNO" in p_sub.columns else pd.DataFrame()
+        sub_t = p_sub_imp[p_sub_imp["TURNO"] == t_lbl] if not p_sub_imp.empty else pd.DataFrame()
         n_ef = len(sub_t)
         n_pr = int((sub_t["ASISTENCIA_TURNO"].apply(_dash_norm_txt) == "PRESENTE").sum()) if not sub_t.empty else 0
         n_fa = max(0, n_ef - n_pr)
@@ -2037,7 +2042,10 @@ def generar_excel_parte_formato_centro(
             ch.border = bdr
         r_p += 1
         if not sub_t.empty:
-            for idx_u, (_, ru) in enumerate(sub_t.iterrows(), start=1):
+            sub_t_ord = sub_t.copy()
+            sub_t_ord["_D_ORD"] = sub_t_ord["DEPARTAMENTO"].fillna("").astype(str)
+            sub_t_ord = sub_t_ord.sort_values(by=["_D_ORD"])
+            for idx_u, (_, ru) in enumerate(sub_t_ord.iterrows(), start=1):
                 for ci, vu in enumerate([
                     ru.get("DEPARTAMENTO", ""), idx_u, ru.get("RANGO", ""),
                     ru.get("POSIC", ""), ru.get("NOMBRE", ""), ru.get("APELLIDO", ""),
@@ -2055,7 +2063,7 @@ def generar_excel_parte_formato_centro(
     cf2.font = Font(bold=True, size=10)
     cf2.alignment = Alignment(horizontal="center")
 
-    # HOJA 3: FALTOS DE SERVICIO (incluye AMANECIDOS y FRANCO GRUPO)
+    # HOJA 3: FALTOS DE SERVICIO (solo novedades reales; excluye FRANCO GRUPO y AMANECIDOS)
     ws3 = wb.create_sheet("FALTOS DE SERVICIO")
     for r_idx, txt in [
         (6, "MINISTERIO DE SEGURIDAD PÚBLICA"),
@@ -2073,6 +2081,8 @@ def generar_excel_parte_formato_centro(
 
     r_f = 11
     for _, est_s in estatus_filas:
+        if est_s in ("FRANCO GRUPO", "AMANECIDOS"):
+            continue
         lista_f = faltos_por_cat.get(est_s, [])
         if not lista_f:
             continue
@@ -2126,6 +2136,7 @@ def generar_pdf_parte_formato_centro(
     conteo_est = calc["conteo_est"]
     faltos_por_cat = calc["faltos_por_cat"]
     m_sub = calc["m_sub"]
+    p_sub = calc["p_sub"]
 
     encargado_txt = obtener_encargado_centro(m_sub if not m_sub.empty else df_maestro_c, cen_u)
 
@@ -2196,9 +2207,11 @@ def generar_pdf_parte_formato_centro(
     elems.append(t_est)
 
     elems.append(PageBreak())
-    elems.append(Paragraph(f"PARTE DE UNIDADES FALTOS / AMANECIDOS / FRANCO — {cen_u} &nbsp;|&nbsp; {fecha_txt}", st_t))
+    elems.append(Paragraph(f"3. DETALLE DE FALTOS Y NOVEDADES VIGENTES — {cen_u} &nbsp;|&nbsp; {fecha_txt}", st_t))
     filas_f_pdf = [["CATEGORÍA", "N°", "CENTRO", "RANGO", "POS.", "NOMBRE", "APELLIDO", "INSTITUCIÓN"]]
     for _, est_s in estatus_filas:
+        if est_s in ("FRANCO GRUPO", "AMANECIDOS"):
+            continue
         for i_u, u_f in enumerate(faltos_por_cat.get(est_s, []), start=1):
             filas_f_pdf.append([
                 est_s, i_u, u_f["CENTRO"], u_f["RANGO"], u_f["POS"],
@@ -2226,6 +2239,53 @@ def generar_pdf_parte_formato_centro(
         elems.append(t_fal)
     else:
         elems.append(Paragraph("Sin unidades registradas en FALTOS / Novedades vigentes para esta fecha y centro.", st_sub))
+
+    elems.append(Spacer(1, 10))
+    elems.append(Paragraph(f"4. PERSONAL DE TURNO DESGLOSADO POR PUESTO ASIGNADO — {cen_u} &nbsp;|&nbsp; {fecha_txt}", st_t))
+    p_orden = (
+        p_sub[~p_sub["TURNO"].apply(_es_turno_nocturno_parte)].copy()
+        if (p_sub is not None and not p_sub.empty and "TURNO" in p_sub.columns)
+        else pd.DataFrame()
+    )
+    if not p_orden.empty:
+        p_orden["_T_ORD"] = p_orden["TURNO"].fillna("").astype(str)
+        p_orden["_D_ORD"] = p_orden["DEPARTAMENTO"].fillna("").astype(str)
+        p_orden = p_orden.sort_values(by=["_T_ORD", "_D_ORD"])
+
+        filas_t_pdf = [["TURNO", "PUESTO / ASIGNACIÓN", "N°", "RANGO", "POS.", "NOMBRE", "APELLIDO", "ESTADO"]]
+        for idx_t, (_, rt) in enumerate(p_orden.iterrows(), start=1):
+            filas_t_pdf.append([
+                limpiar_valor(rt.get("TURNO", "")),
+                limpiar_valor(rt.get("DEPARTAMENTO", "")),
+                idx_t,
+                limpiar_valor(rt.get("RANGO", "")),
+                limpiar_valor(rt.get("POSIC", "")),
+                limpiar_valor(rt.get("NOMBRE", "")),
+                limpiar_valor(rt.get("APELLIDO", "")),
+                limpiar_valor(rt.get("ASISTENCIA_TURNO", "")),
+            ])
+
+        t_tur = Table(
+            filas_t_pdf,
+            colWidths=[avail_w * 0.19, avail_w * 0.17, avail_w * 0.04, avail_w * 0.12, avail_w * 0.08, avail_w * 0.15, avail_w * 0.15, avail_w * 0.10],
+            repeatRows=1,
+        )
+        t_tur.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1C3F6E")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#94A3B8")),
+            ("ALIGN", (2, 0), (2, -1), "CENTER"),
+            ("ALIGN", (4, 0), (4, -1), "CENTER"),
+            ("ALIGN", (7, 0), (7, -1), "CENTER"),
+            ("FONTSIZE", (0, 0), (-1, -1), 6.8),
+            ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+        ]))
+        elems.append(t_tur)
+    else:
+        elems.append(Paragraph("Sin personal de turno diurno/administrativo cargado para esta fecha y centro.", st_sub))
 
     elems.append(Paragraph("________________________________________________", st_fl))
     elems.append(Paragraph(_pdf_cell_str(encargado_txt), st_ftxt))
