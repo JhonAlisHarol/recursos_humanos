@@ -2211,20 +2211,22 @@ def generar_pdf_parte_formato_centro(
 
     elems.append(PageBreak())
     elems.append(Paragraph(f"3. DETALLE DE FALTOS Y NOVEDADES VIGENTES — {cen_u} &nbsp;|&nbsp; {fecha_txt}", st_t))
-    filas_f_pdf = [["CATEGORÍA", "N°", "CENTRO", "RANGO", "POS.", "NOMBRE", "APELLIDO", "INSTITUCIÓN"]]
+    filas_f_pdf = [["N°", "CATEGORÍA", "CENTRO", "RANGO", "POS.", "NOMBRE", "APELLIDO", "INSTITUCIÓN"]]
+    idx_f = 0
     for _, est_s in estatus_filas:
         if est_s in ("FRANCO GRUPO", "AMANECIDOS"):
             continue
-        for i_u, u_f in enumerate(faltos_por_cat.get(est_s, []), start=1):
+        for u_f in faltos_por_cat.get(est_s, []):
+            idx_f += 1
             filas_f_pdf.append([
-                est_s, i_u, u_f["CENTRO"], u_f["RANGO"], u_f["POS"],
+                idx_f, est_s, u_f["CENTRO"], u_f["RANGO"], u_f["POS"],
                 u_f["NOMBRE"], u_f["APELLIDO"], u_f["INSTITUCION"],
             ])
 
     if len(filas_f_pdf) > 1:
         t_fal = Table(
             filas_f_pdf,
-            colWidths=[avail_w * 0.18, avail_w * 0.05, avail_w * 0.10, avail_w * 0.13, avail_w * 0.09, avail_w * 0.17, avail_w * 0.17, avail_w * 0.11],
+            colWidths=[avail_w * 0.05, avail_w * 0.18, avail_w * 0.10, avail_w * 0.13, avail_w * 0.09, avail_w * 0.17, avail_w * 0.17, avail_w * 0.11],
             repeatRows=1,
         )
         t_fal.setStyle(TableStyle([
@@ -2233,7 +2235,8 @@ def generar_pdf_parte_formato_centro(
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
             ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#94A3B8")),
-            ("ALIGN", (1, 0), (2, -1), "CENTER"),
+            ("ALIGN", (0, 0), (0, -1), "CENTER"),
+            ("ALIGN", (2, 0), (2, -1), "CENTER"),
             ("ALIGN", (4, 0), (4, -1), "CENTER"),
             ("FONTSIZE", (0, 0), (-1, -1), 7.0),
             ("TOPPADDING", (0, 0), (-1, -1), 2.5),
@@ -2258,12 +2261,12 @@ def generar_pdf_parte_formato_centro(
         p_orden["_D_ORD"] = p_orden["DEPARTAMENTO"].fillna("").astype(str)
         p_orden = p_orden.sort_values(by=["_T_ORD", "_D_ORD"])
 
-        filas_t_pdf = [["TURNO", "PUESTO / ASIGNACIÓN", "N°", "RANGO", "POS.", "NOMBRE", "APELLIDO", "ESTADO"]]
+        filas_t_pdf = [["N°", "TURNO", "PUESTO / ASIGNACIÓN", "RANGO", "POS.", "NOMBRE", "APELLIDO", "ESTADO"]]
         for idx_t, (_, rt) in enumerate(p_orden.iterrows(), start=1):
             filas_t_pdf.append([
+                idx_t,
                 limpiar_valor(rt.get("TURNO", "")),
                 limpiar_valor(rt.get("DEPARTAMENTO", "")),
-                idx_t,
                 limpiar_valor(rt.get("RANGO", "")),
                 limpiar_valor(rt.get("POSIC", "")),
                 limpiar_valor(rt.get("NOMBRE", "")),
@@ -2273,7 +2276,7 @@ def generar_pdf_parte_formato_centro(
 
         t_tur = Table(
             filas_t_pdf,
-            colWidths=[avail_w * 0.19, avail_w * 0.17, avail_w * 0.04, avail_w * 0.12, avail_w * 0.08, avail_w * 0.15, avail_w * 0.15, avail_w * 0.10],
+            colWidths=[avail_w * 0.04, avail_w * 0.19, avail_w * 0.17, avail_w * 0.12, avail_w * 0.08, avail_w * 0.15, avail_w * 0.15, avail_w * 0.10],
             repeatRows=1,
         )
         t_tur.setStyle(TableStyle([
@@ -2282,7 +2285,7 @@ def generar_pdf_parte_formato_centro(
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
             ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#94A3B8")),
-            ("ALIGN", (2, 0), (2, -1), "CENTER"),
+            ("ALIGN", (0, 0), (0, -1), "CENTER"),
             ("ALIGN", (4, 0), (4, -1), "CENTER"),
             ("ALIGN", (7, 0), (7, -1), "CENTER"),
             ("FONTSIZE", (0, 0), (-1, -1), 6.8),
