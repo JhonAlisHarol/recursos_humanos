@@ -1619,7 +1619,7 @@ def obtener_encargado_centro(df_maestro_c, centro_sel):
 
 def _es_turno_nocturno_parte(val):
     t = _dash_norm_txt(val)
-    return ("NOCTURNO" in t) or ("18:00" in t) or ("18 A 06" in t)
+    return ("NOCTURNO" in t) or ("18:00-06:00" in t) or ("18 A 06" in t)
 
 
 def calcular_parte_dinamico_centro(
