@@ -263,13 +263,13 @@ CENTRO_POR_USUARIO = {
 ACCESO_MODULOS_POR_ROL = {
     "INVITADO": {
         "📈 Dashboard Ejecutivo": "HABILITADO",
-        "➕ Registro Individual": "HABILITADO",
-        "🔄 Movimiento de Unidades": "HABILITADO",
+        "➕ Registro Individual": "DESHABILITADO",
+        "🔄 Movimiento de Unidades": "DESHABILITADO",
         "🩺 Permisos, Incapacidades, Licencias y Vacaciones": "HABILITADO",
         "📋 Parte Diario de Personal": "HABILITADO",
         "📊 Consulta de Bases de Datos": "HABILITADO",
         "⚖️ Sanciones y Expediente": "HABILITADO",
-        "🪪 Hoja Mecanizada": "HABILITADO",
+        "🪪 Hoja Mecanizada": "DESHABILITADO",
         "💬 Chat Institucional": "HABILITADO",
         "🛠️ Módulo de Operación": "DESHABILITADO",
     },
