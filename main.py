@@ -2022,7 +2022,10 @@ def generar_excel_parte_formato_centro(
 
     r_p = 8
     p_sub_imp = (
-        p_sub[~p_sub["TURNO"].apply(_es_turno_nocturno_parte)].copy()
+        p_sub[
+            (~p_sub["TURNO"].apply(_es_turno_nocturno_parte))
+            & (p_sub["ASISTENCIA_TURNO"].apply(_dash_norm_txt) == "PRESENTE")
+        ].copy()
         if (p_sub is not None and not p_sub.empty and "TURNO" in p_sub.columns)
         else pd.DataFrame()
     )
@@ -2243,7 +2246,10 @@ def generar_pdf_parte_formato_centro(
     elems.append(Spacer(1, 10))
     elems.append(Paragraph(f"4. PERSONAL DE TURNO DESGLOSADO POR PUESTO ASIGNADO — {cen_u} &nbsp;|&nbsp; {fecha_txt}", st_t))
     p_orden = (
-        p_sub[~p_sub["TURNO"].apply(_es_turno_nocturno_parte)].copy()
+        p_sub[
+            (~p_sub["TURNO"].apply(_es_turno_nocturno_parte))
+            & (p_sub["ASISTENCIA_TURNO"].apply(_dash_norm_txt) == "PRESENTE")
+        ].copy()
         if (p_sub is not None and not p_sub.empty and "TURNO" in p_sub.columns)
         else pd.DataFrame()
     )
