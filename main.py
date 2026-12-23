@@ -1614,7 +1614,7 @@ def obtener_encargado_centro(df_maestro_c, centro_sel):
     rango = limpiar_valor(fila_match.get("RANGO", ""))
     nom = limpiar_valor(fila_match.get("NOMBRE", ""))
     ape = limpiar_valor(fila_match.get("APELLIDO", ""))
-    nombre_completo = " ".join(p for p in (pos, rango, nom, ape) if p).strip()
+    nombre_completo = " ".join(p for p in (rango, pos, nom, ape) if p).strip()
     return f"ENCARGADO(A) {cen_u}: {nombre_completo}" if nombre_completo else fallback
 
 def _es_turno_nocturno_parte(val):
